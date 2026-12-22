@@ -1,9 +1,282 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "jsx-a11y", "import"],
-  "categories": { "correctness": "error" },
+  "plugins": [
+    "react",
+    "typescript",
+    "import",
+    "jsx-a11y",
+    "vitest",
+    "oxc"
+  ],
+  "options": {
+    "typeAware": true
+  },
+  "categories": {
+    "correctness": "error"
+  },
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/exhaustive-deps": "error"
-  }
+    "react/exhaustive-deps": "error",
+    "react/no-deriving-state-in-effects": "error",
+    "react/no-array-index-key": "error",
+    "react/unsupported-syntax": "error",
+    "react/only-export-components": [
+      "error",
+      {
+        "allowConstantExport": true
+      }
+    ],
+    "typescript/no-explicit-any": "error",
+    "typescript/no-deprecated": "error",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "import/no-cycle": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": [
+              "useMemo",
+              "useCallback",
+              "memo"
+            ],
+            "message": "React Compiler가 메모이제이션을 처리합니다."
+          },
+          {
+            "name": "axios",
+            "message": "@/shared/api/http의 http를 쓰세요."
+          },
+          {
+            "name": "react-router-dom",
+            "message": "react-router를 쓰세요."
+          }
+        ],
+        "patterns": [
+          {
+            "regex": "^@mui/(material|icons-material)$",
+            "message": "@mui/material/Button처럼 경로로 가져오세요."
+          }
+        ]
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      {
+        "property": "toISOString",
+        "message": "UTC로 바뀌어 한국 시간 오전 9시 이전에는 날짜가 하루 밀립니다. @/shared/lib/date의 toDate를 쓰세요."
+      },
+      {
+        "object": "window",
+        "property": "localStorage",
+        "message": "토큰과 개인 재무 정보를 브라우저 저장소에 두지 않습니다."
+      },
+      {
+        "object": "window",
+        "property": "sessionStorage",
+        "message": "토큰과 개인 재무 정보를 브라우저 저장소에 두지 않습니다."
+      }
+    ],
+    "no-restricted-globals": [
+      "error",
+      {
+        "name": "localStorage",
+        "message": "토큰과 개인 재무 정보를 브라우저 저장소에 두지 않습니다."
+      },
+      {
+        "name": "sessionStorage",
+        "message": "토큰과 개인 재무 정보를 브라우저 저장소에 두지 않습니다."
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/app/**",
+        "src/test/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "useMemo",
+                  "useCallback",
+                  "memo"
+                ],
+                "message": "React Compiler가 메모이제이션을 처리합니다."
+              },
+              {
+                "name": "axios",
+                "message": "@/shared/api/http의 http를 쓰세요."
+              },
+              {
+                "name": "react-router-dom",
+                "message": "react-router를 쓰세요."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^@mui/(material|icons-material)$",
+                "message": "@mui/material/Button처럼 경로로 가져오세요."
+              },
+              {
+                "group": [
+                  "@/features/*/**",
+                  "**/features/*/**"
+                ],
+                "message": "feature는 index.ts로만 가져오세요."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/features/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "useMemo",
+                  "useCallback",
+                  "memo"
+                ],
+                "message": "React Compiler가 메모이제이션을 처리합니다."
+              },
+              {
+                "name": "axios",
+                "message": "@/shared/api/http의 http를 쓰세요."
+              },
+              {
+                "name": "react-router-dom",
+                "message": "react-router를 쓰세요."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^@mui/(material|icons-material)$",
+                "message": "@mui/material/Button처럼 경로로 가져오세요."
+              },
+              {
+                "group": [
+                  "@/features/**",
+                  "../../**"
+                ],
+                "message": "feature끼리는 가져올 수 없습니다. 함께 쓰는 코드는 shared로 옮기고, 화면 조합은 app에서 하세요."
+              },
+              {
+                "group": [
+                  "@/app/**"
+                ],
+                "message": "features는 app을 가져올 수 없습니다."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/features/*/*"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "useMemo",
+                  "useCallback",
+                  "memo"
+                ],
+                "message": "React Compiler가 메모이제이션을 처리합니다."
+              },
+              {
+                "name": "axios",
+                "message": "@/shared/api/http의 http를 쓰세요."
+              },
+              {
+                "name": "react-router-dom",
+                "message": "react-router를 쓰세요."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^@mui/(material|icons-material)$",
+                "message": "@mui/material/Button처럼 경로로 가져오세요."
+              },
+              {
+                "group": [
+                  "@/features/**",
+                  "../**"
+                ],
+                "message": "feature끼리는 가져올 수 없습니다. 함께 쓰는 코드는 shared로 옮기고, 화면 조합은 app에서 하세요."
+              },
+              {
+                "group": [
+                  "@/app/**"
+                ],
+                "message": "features는 app을 가져올 수 없습니다."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/shared/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "useMemo",
+                  "useCallback",
+                  "memo"
+                ],
+                "message": "React Compiler가 메모이제이션을 처리합니다."
+              },
+              {
+                "name": "react-router-dom",
+                "message": "react-router를 쓰세요."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^@mui/(material|icons-material)$",
+                "message": "@mui/material/Button처럼 경로로 가져오세요."
+              },
+              {
+                "group": [
+                  "@/features/**",
+                  "@/app/**",
+                  "**/features",
+                  "**/features/**",
+                  "**/app/**"
+                ],
+                "message": "shared는 features와 app을 가져올 수 없습니다."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }
