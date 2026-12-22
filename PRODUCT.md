@@ -6,7 +6,7 @@ web
 
 ## Stack
 
-React + TypeScript + Vite (화면). 서버는 별도 저장소에서 개발한다.
+React + TypeScript + Vite, UI는 MUI, 차트는 TradingView Lightweight Charts, 서버와는 REST API로 통신 (화면). 서버는 별도 저장소에서 개발한다.
 
 ## Users
 
@@ -37,6 +37,7 @@ React + TypeScript + Vite (화면). 서버는 별도 저장소에서 개발한�
 - **차트**: 추세선과 수평선을 직접 그릴 수 있고, 매수가와 매도가가 차트에 표시된다.
 - **보유 종목·자산 관리**
 - **성과 분석**
+- **로그인**: 방식(토큰, 세션)은 서버 설계에 따른다.
 
 대상 시장:
 - 지금: 국내 주식·ETF(원화)
