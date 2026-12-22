@@ -1,4 +1,5 @@
-import react from '@vitejs/plugin-react';
+import babel from '@rolldown/plugin-babel';
+import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 
@@ -7,7 +8,7 @@ export default defineConfig(({ mode }) => {
   const { API_PROXY_TARGET = 'http://localhost:8081' } = loadEnv(mode, '.', 'API_');
 
   return {
-    plugins: [react()],
+    plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
     server: {
       port: 5173,
       proxy: { '/api': { target: API_PROXY_TARGET, changeOrigin: true } },
