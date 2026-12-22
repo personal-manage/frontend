@@ -12,4 +12,4 @@ npm run lint
 npm test
 ```
 
-개발 서버는 `/api` 요청을 `http://localhost:8080`으로 넘긴다. 다른 주소는 `API_PROXY_TARGET=http://localhost:3000 npm run dev`처럼 바꾼다.
+개발 서버는 `/api` 요청을 `http://localhost:8081`로 넘긴다. 다른 주소는 `API_PROXY_TARGET=http://localhost:3000 npm run dev`처럼 바꾼다.
