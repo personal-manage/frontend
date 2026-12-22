@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
+    resolve: { tsconfigPaths: true },
     server: {
       port: 5173,
       proxy: { '/api': { target: API_PROXY_TARGET, changeOrigin: true } },
