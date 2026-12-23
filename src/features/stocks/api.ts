@@ -8,6 +8,7 @@ import {
 import { http } from '@/shared/api/http';
 import {
   filledFilter,
+  type Journal,
   type JournalFilter,
   type JournalFormValues,
   journalListSchema,
@@ -18,11 +19,13 @@ import {
 
 export const PAGE_SIZE = 20;
 
-const journalLists = ['stocks', 'journals', 'list'] as const;
+const journals = ['stocks', 'journals'] as const;
+const journalLists = [...journals, 'list'] as const;
 const keys = {
+  journals,
   journalLists,
   journalList: (filter: JournalFilter, page: number) => [...journalLists, filter, page] as const,
-  journal: (journalId: string) => ['stocks', 'journals', 'detail', journalId] as const,
+  journal: (journalId: string) => [...journals, 'detail', journalId] as const,
   mistakeTypes: ['stocks', 'mistake-types'] as const,
 };
 
@@ -50,21 +53,33 @@ export const journalQuery = (journalId: string) =>
     },
   });
 
-/** 새 일지를 저장한다. 저장 중에 화면을 떠나도 목록은 새로 조회된다. */
-export function useCreateJournal() {
+export const useCreateJournal = () =>
+  useSaveJournal((values) => http.post('/stocks/journals', toJournalBody(values)));
+
+/** 일지를 고친다. `received`는 폼을 열 때 받은 일지이고, 그 뒤에 바뀌었으면 서버가 409로 거부한다. */
+export const useUpdateJournal = (received: Journal) =>
+  useSaveJournal((values) =>
+    http.put(`/stocks/journals/${received.journal_id}`, {
+      ...toJournalBody(values, received),
+      updated_at: received.updated_at,
+    }),
+  );
+
+/** 일지를 저장한다. 저장 중에 화면을 떠나도 목록과 상세는 새 값이 된다. */
+function useSaveJournal(send: (values: JournalFormValues) => Promise<{ data: unknown }>) {
   const queryClient = useQueryClient();
   return useMutation({
     // 연결이 끊겼을 때 기다렸다 보내지 않고 바로 실패를 알린다.
     networkMode: 'always',
-    mutationFn: async (values: JournalFormValues) => {
-      const { data } = await http.post<unknown>('/stocks/journals', toJournalBody(values));
-      return journalSchema.parse(data);
-    },
+    mutationFn: async (values: JournalFormValues) => journalSchema.parse((await send(values)).data),
     onSuccess: (journal) => {
-      queryClient.setQueryData(journalQuery(journal.journal_id).queryKey, journal);
+      const { queryKey } = journalQuery(journal.journal_id);
+      queryClient.setQueryData(queryKey, journal);
+      // 저장하기 전에 보낸 조회가 뒤늦게 예전 값으로 덮지 않게 한다.
+      if (queryClient.isFetching({ queryKey }) > 0) refresh(queryClient, queryKey);
     },
-    // 실패로 보여도 저장됐을 수 있으므로 늘 새로 조회하게 한다.
-    onSettled: () => refresh(queryClient, keys.journalLists),
+    // 실패로 보여도 저장됐을 수 있으므로 그때는 상세까지 새로 조회하게 한다.
+    onSettled: (_, error) => refresh(queryClient, error ? keys.journals : keys.journalLists),
   });
 }
 

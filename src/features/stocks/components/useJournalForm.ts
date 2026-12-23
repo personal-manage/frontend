@@ -15,16 +15,32 @@ import {
   rejectionSchema,
 } from '../schema';
 
-/** 저장하지 못한 이유. `unsure`는 응답을 받지 못해 저장됐는지 알 수 없는 것이다. */
-export type SaveFailure = { kind: 'rejected'; messages: string[] } | { kind: 'unsure' };
+/**
+ * 저장하지 못한 이유. `unsure`는 응답을 받지 못해 저장됐는지 알 수 없는 것,
+ * `changed`와 `missing`은 고치는 사이에 일지가 바뀌었거나 없어진 것이다.
+ */
+export type SaveFailure =
+  | { kind: 'rejected'; messages: string[] }
+  | { kind: 'unsure' | 'changed' | 'missing' };
 
 export interface JournalFormOptions {
   defaultValues: JournalFormValues;
   save: UseMutationResult<Journal, Error, JournalFormValues>['mutate'];
   onSaved: (journal: Journal) => void;
+  /** 저장된 일지를 고칠 때만 있다. */
+  edit?: {
+    /** 상세의 주소 */
+    detail: string;
+    /** 입력을 버리고 최신 내용으로 폼을 새로 연다. */
+    loadLatest: () => Promise<void>;
+    /** 바꾼 것 없이 저장을 눌렀다. 보내면 작성일시만 바뀌므로 보내지 않는다. */
+    onUnchanged: () => void;
+  };
 }
 
-export function useJournalForm({ defaultValues, save, onSaved }: JournalFormOptions) {
+const validate = zodResolver(journalFormSchema);
+
+export function useJournalForm({ defaultValues, save, onSaved, edit }: JournalFormOptions) {
   const formRef = useRef<HTMLFormElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
   const busyRef = useRef(false);
@@ -36,8 +52,7 @@ export function useJournalForm({ defaultValues, save, onSaved }: JournalFormOpti
     resolver: async (values, context, options) => {
       // 일시를 지운 것이 입력란에 그려진 뒤에 글자를 읽는다.
       await new Promise((resolve) => setTimeout(resolve));
-      const typed = withTypedTimes(values, formRef.current);
-      return zodResolver(journalFormSchema)(typed, context, options);
+      return validate(withTypedTimes(values, formRef.current), context, options);
     },
   });
   const { isDirty } = form.formState;
@@ -45,7 +60,8 @@ export function useJournalForm({ defaultValues, save, onSaved }: JournalFormOpti
 
   const onError = (error: Error) => {
     busyRef.current = false;
-    const { fields, failure: reason } = readFailure(error, form.getValues('stocks').length);
+    const stockCount = form.getValues('stocks').length;
+    const { fields, failure: reason } = readFailure(error, stockCount, Boolean(edit));
     // 입력란이 다시 열리고 오류가 그려진 뒤에 초점을 옮긴다.
     flushSync(() => {
       setSaving(false);
@@ -58,6 +74,7 @@ export function useJournalForm({ defaultValues, save, onSaved }: JournalFormOpti
   const submit = (values: JournalFormValues) => {
     // 버튼은 다시 그린 뒤에야 막히므로, 이어서 누른 것을 여기서 거른다.
     if (busyRef.current) return;
+    if (edit && !isDirty) return edit.onUnchanged();
     busyRef.current = true;
     setFailure(undefined);
     setSaving(true);
@@ -129,9 +146,15 @@ function withTypedTimes(values: JournalFormValues, form: HTMLFormElement | null)
 }
 
 /** 저장 오류를 입력란에 보일 것과 폼 위에 알릴 것으로 나눈다. */
-function readFailure(error: Error, stockCount: number) {
+function readFailure(error: Error, stockCount: number, editing: boolean) {
   const response = rejectedResponse(error);
   if (!response) return { fields: [], failure: { kind: 'unsure' } as const };
+  if (editing && response.status === 409) {
+    return { fields: [], failure: { kind: 'changed' } as const };
+  }
+  if (editing && response.status === 404) {
+    return { fields: [], failure: { kind: 'missing' } as const };
+  }
 
   const sent = response.status === 400 ? rejectionSchema.parse(response.data).fields : {};
   const names = journalFieldNames(stockCount);

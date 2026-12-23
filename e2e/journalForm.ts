@@ -14,6 +14,8 @@ interface Body {
   title: string;
   content: string | null;
   stocks: Record<string, unknown>[];
+  /** 수정할 때만 있다. */
+  updated_at?: string | null;
 }
 /** 저장 요청의 본문으로 서버가 돌려줄 일지를 만든다. */
 const saved = (body: Body) => ({
@@ -36,6 +38,13 @@ export const summary = (id: number) => ({
   updated_at: null,
 });
 
+/** 열어 줄 때까지 응답을 붙잡는다. */
+export function hold() {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  return { gate, release: () => release() };
+}
+
 export type Respond = (route: Route) => unknown;
 export const accept: Respond = (route) =>
   route.fulfill({ status: 201, json: saved(route.request().postDataJSON() as Body) });
@@ -47,6 +56,8 @@ interface Server {
   save: Respond;
   list: Respond;
   types: Respond;
+  /** 상세의 응답. 정하지 않으면 마지막에 저장한 일지다. */
+  detail?: Respond;
   /** 보낸 저장 요청의 본문 */
   bodies: Body[];
 }
@@ -63,12 +74,13 @@ export async function mock(page: Page, over: Partial<Server> = {}): Promise<Serv
   await page.route('**/api/**', async (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname.startsWith('/api/common-codes/')) return server.types(route);
-    if (route.request().method() === 'POST') {
+    if (['POST', 'PUT'].includes(route.request().method())) {
       const body = route.request().postDataJSON() as Body;
       server.bodies.push(body);
       return server.save(route);
     }
     if (/\/journals\/\d+$/.test(pathname)) {
+      if (server.detail) return server.detail(route);
       return route.fulfill({ json: saved(server.bodies.at(-1) ?? { title: '', content: null, stocks: [] }) });
     }
     return server.list(route);
@@ -108,3 +120,10 @@ export async function openFromList(page: Page) {
   await expect(page.getByRole('heading', { name: '일지 쓰기' })).toBeVisible();
 }
 export const dialog = (page: Page) => page.getByRole('dialog');
+/** 한참 뒤에 이 창을 다시 본다. 받아 둔 값이 오래됐으면 이때 다시 조회된다. */
+export async function returnToWindow(page: Page) {
+  await page.clock.setFixedTime(new Date(NOW.getTime() + 60_000));
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true })),
+  );
+}

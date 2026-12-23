@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import { z } from 'zod';
-import { toDateTimeString, toOffsetTime } from '@/shared/lib/date';
-import { decimalSchema, toPlainNumber } from '@/shared/lib/money';
+import { toDateTime, toDateTimeString, toOffsetTime } from '@/shared/lib/date';
+import { decimalSchema, toNumberInput, toPlainNumber } from '@/shared/lib/money';
 
 const timeSchema = z.iso.datetime({ offset: true });
 
@@ -90,13 +90,7 @@ const priceInput = numberInput(
   '0보다 큰 금액을 정수 15자리, 소수 4자리까지 입력해 주세요.',
 );
 
-const stockFormSchema = z.object({
-  stock_code: z
-    .string()
-    .trim()
-    .min(1, '종목코드를 입력해 주세요.')
-    .max(20, '20자까지 입력할 수 있습니다.'),
-  content: z.string(),
+const typedInputs = {
   bought_at: dateTimeInput.refine(Boolean, '매수일시를 입력해 주세요.'),
   sold_at: dateTimeInput,
   buy_quantity: numberInput(
@@ -106,12 +100,40 @@ const stockFormSchema = z.object({
   buy_price: priceInput,
   sell_price: priceInput,
   realized_pnl: numberInput(/^-?\d{1,15}$/, '원 단위 정수를 15자리까지 입력해 주세요.'),
-  plan_followed: z.boolean().nullable(),
-  mistake_type_codes: z.array(z.string()),
-});
+};
+const TYPED_FIELDS = Object.keys(typedInputs) as (keyof typeof typedInputs)[];
+
+const stockFormSchema = z
+  .object({
+    /** 수정할 때 받은 값. 화면에 보이지 않고, 새로 넣은 종목은 null이다. */
+    received: z.custom<JournalStock>().nullable(),
+    stock_code: z
+      .string()
+      .trim()
+      .min(1, '종목코드를 입력해 주세요.')
+      .max(20, '20자까지 입력할 수 있습니다.'),
+    content: z.string(),
+    bought_at: z.string(),
+    sold_at: z.string(),
+    buy_quantity: z.string(),
+    buy_price: z.string(),
+    sell_price: z.string(),
+    realized_pnl: z.string(),
+    plan_followed: z.boolean().nullable(),
+    mistake_type_codes: z.array(z.string()),
+  })
+  .superRefine((stock, context) => {
+    const shown = stock.received && toStockForm(stock.received);
+    for (const field of TYPED_FIELDS) {
+      // 저장된 값은 화면이 받는 것보다 자릿수가 많을 수 있어, 고치지 않았으면 검사하지 않는다.
+      if (stock[field] === shown?.[field]) continue;
+      const [issue] = typedInputs[field].safeParse(stock[field]).error?.issues ?? [];
+      if (issue) context.addIssue({ code: 'custom', path: [field], message: issue.message });
+    }
+  });
 export type StockFormValues = z.infer<typeof stockFormSchema>;
 
-/** 작성 폼의 값. 숫자와 시각은 입력한 글자 그대로이고 `toJournalBody`가 보낼 값으로 바꾼다. */
+/** 작성·수정 폼의 값. 숫자와 시각은 입력한 글자 그대로이고 `toJournalBody`가 보낼 값으로 바꾼다. */
 export const journalFormSchema = z
   .object({
     title: z
@@ -138,6 +160,7 @@ export const journalFormSchema = z
 export type JournalFormValues = z.infer<typeof journalFormSchema>;
 
 export const EMPTY_STOCK: StockFormValues = {
+  received: null,
   stock_code: '',
   content: '',
   bought_at: '',
@@ -151,31 +174,83 @@ export const EMPTY_STOCK: StockFormValues = {
 };
 export const EMPTY_JOURNAL: JournalFormValues = { title: '', content: '', stocks: [EMPTY_STOCK] };
 
+// 입력란은 줄바꿈을 `\n`으로 바꾸므로, 미리 바꿔 두어야 고친 것으로 보이지 않는다.
+const toTextInput = (text: string | null) => (text ?? '').replace(/\r\n?/g, '\n');
+const toTimeInput = (time: string | null) => toDateTimeString(toDateTime(time ?? ''));
+
+const toStockForm = (stock: JournalStock): StockFormValues => ({
+  received: stock,
+  stock_code: stock.stock_code,
+  content: toTextInput(stock.content),
+  bought_at: toTimeInput(stock.bought_at),
+  sold_at: toTimeInput(stock.sold_at),
+  buy_quantity: toNumberInput(stock.buy_quantity),
+  buy_price: toNumberInput(stock.buy_price),
+  sell_price: toNumberInput(stock.sell_price),
+  realized_pnl: toNumberInput(stock.realized_pnl),
+  plan_followed: stock.plan_followed,
+  mistake_type_codes: stock.mistake_type_codes,
+});
+
+/** 받은 일지를 수정 폼의 처음 값으로 바꾼다. */
+export const toJournalForm = ({ title, content, stocks }: Journal): JournalFormValues => ({
+  title,
+  content: toTextInput(content),
+  stocks: stocks.map(toStockForm),
+});
+
+/** 수정할 수 없는 이유. 저장하면 통화가 KRW로 바뀌어 금액의 뜻이 달라진다. */
+export const editBlock = ({ currency_code: currency }: Journal) =>
+  currency === 'KRW' ? null : `통화가 ${currency}인 일지는 수정할 수 없습니다`;
+
+/**
+ * 고치지 않은 값은 받은 글자 그대로 보낸다.
+ * 폼에는 초와 소수 끝의 0이 보이지 않아, 보이는 글자로 다시 만들면 값이 달라진다.
+ */
+function untouched(stock: StockFormValues): Partial<JournalStock> {
+  const { received } = stock;
+  if (!received) return {};
+  const shown = toStockForm(received);
+  const same = STOCK_FIELDS.filter((field) => String(stock[field]) === String(shown[field]));
+  return Object.fromEntries(same.map((field) => [field, received[field]]));
+}
+
+const toWriting = (text: string) => (text.trim() ? text : null);
+const toNumber = (text: string) => toPlainNumber(text) || null;
+
+function toStockBody(stock: StockFormValues) {
+  const kept = untouched(stock);
+  const boughtAt = kept.bought_at ?? toOffsetTime(stock.bought_at);
+  const soldAt = stock.sold_at ? toOffsetTime(stock.sold_at) : null;
+  return {
+    stock_code: stock.stock_code,
+    content: toWriting(stock.content),
+    bought_at: boughtAt,
+    // 매수일시에 보이지 않는 초가 있으면, 같은 분에 판 시각이 매수보다 빨라진다.
+    sold_at: stock.sold_at === stock.bought_at ? boughtAt : soldAt,
+    buy_quantity: toNumber(stock.buy_quantity),
+    buy_price: toNumber(stock.buy_price),
+    sell_price: toNumber(stock.sell_price),
+    realized_pnl: toNumber(stock.realized_pnl),
+    plan_followed: stock.plan_followed,
+    mistake_type_codes: stock.mistake_type_codes,
+    ...kept,
+  };
+}
+
 /** 검사를 통과한 폼의 값을 저장 요청의 본문으로 바꾼다. 비운 값은 null로 보낸다. */
-export function toJournalBody({ title, content, stocks }: JournalFormValues) {
-  const writing = (text: string) => (text.trim() ? text : null);
-  const number = (text: string) => toPlainNumber(text) || null;
+export function toJournalBody({ title, content, stocks }: JournalFormValues, received?: Journal) {
+  const same = received && content === toTextInput(received.content);
   return {
     title,
     currency_code: 'KRW',
-    content: writing(content),
-    stocks: stocks.map((stock) => ({
-      stock_code: stock.stock_code,
-      content: writing(stock.content),
-      bought_at: toOffsetTime(stock.bought_at),
-      sold_at: stock.sold_at ? toOffsetTime(stock.sold_at) : null,
-      buy_quantity: number(stock.buy_quantity),
-      buy_price: number(stock.buy_price),
-      sell_price: number(stock.sell_price),
-      realized_pnl: number(stock.realized_pnl),
-      plan_followed: stock.plan_followed,
-      mistake_type_codes: stock.mistake_type_codes,
-    })),
+    content: same ? received.content : toWriting(content),
+    stocks: stocks.map(toStockBody),
   };
 }
 
 // 화면에 놓인 순서. 첫 오류를 이 순서로 찾는다.
-const STOCK_FIELDS = [
+export const STOCK_FIELDS = [
   'stock_code',
   'bought_at',
   'buy_price',

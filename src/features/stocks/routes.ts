@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 import { queryClient } from '@/shared/api/queryClient';
 import { journalListQuery, journalQuery } from './api';
 import { JournalDetailPage } from './JournalDetailPage';
+import { JournalEditPage } from './JournalEditPage';
 import { JournalListPage } from './JournalListPage';
 import { JournalNewPage } from './JournalNewPage';
 import { readJournalSearch } from './schema';
@@ -27,5 +28,14 @@ export const stocksRoutes: RouteObject[] = [
       return null;
     },
     Component: JournalDetailPage,
+  },
+  {
+    path: 'stocks/journals/:journalId/edit',
+    loader: async ({ params: { journalId = '' } }) => {
+      // 예전 값을 고치기 시작하지 않게 늘 새로 받는다.
+      await queryClient.query({ ...journalQuery(journalId), staleTime: 0 });
+      return null;
+    },
+    Component: JournalEditPage,
   },
 ];
