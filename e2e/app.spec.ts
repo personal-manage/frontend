@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
 
+test.beforeEach(({ page }) =>
+  page.route('**/api/stocks/journals?*', (route) =>
+    route.fulfill({ json: { items: [], total_count: 0 } }),
+  ),
+);
+
 test('첫 주소는 매매일지로 가고 메뉴에 지금 화면이 표시된다', async ({ page, baseURL }) => {
   const outside: string[] = [];
   page.on('request', (request) => {

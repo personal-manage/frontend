@@ -1,7 +1,8 @@
 import { koKR as coreKoKR } from '@mui/material/locale';
-import { createTheme } from '@mui/material/styles';
+import { createTheme, type Theme } from '@mui/material/styles';
 import { koKR as dataGridKoKR } from '@mui/x-data-grid/locales';
 import { koKR as datePickersKoKR } from '@mui/x-date-pickers/locales';
+import type {} from '@mui/x-date-pickers/themeAugmentation';
 
 // 화면의 색, 글자, 크기의 원본이다. 값을 바꾸면 DESIGN.md도 같은 커밋에서 고친다.
 
@@ -25,6 +26,21 @@ const { breakpoints } = createTheme({
   breakpoints: { values: { xs: 0, sm: 600, md: 801, lg: 1101, xl: 1536 } },
 });
 const narrow = breakpoints.down('md');
+
+const inputFrame = ({ palette }: Theme, outline: string) => ({
+  height: 38,
+  [`&:hover ${outline}`]: { borderColor: palette.text.secondary },
+  [`&.Mui-focused ${outline}`]: { borderColor: palette.primary.main },
+  [`&.Mui-error ${outline}`]: { borderColor: palette.error.main },
+  '&.Mui-disabled': { backgroundColor: palette.action.disabledBackground },
+  [`&.Mui-disabled ${outline}`]: { borderColor: palette.divider },
+  [narrow]: { height: 42 },
+});
+const inputOutline = ({ palette }: Theme) => ({
+  top: 0,
+  borderColor: palette.lineStrong,
+  '& legend': { display: 'none' },
+});
 
 export const theme = createTheme(
   {
@@ -150,6 +166,8 @@ export const theme = createTheme(
             '&:hover': { color: palette.primary.main, backgroundColor: palette.primarySoft },
             [narrow]: { width: 40, height: 40 },
           }),
+          // 입력란 안 오른쪽 끝에 놓는 버튼
+          edgeEnd: { marginRight: 2 },
         },
       },
       MuiListItemButton: {
@@ -191,31 +209,51 @@ export const theme = createTheme(
       },
       MuiOutlinedInput: {
         styleOverrides: {
-          root: ({ theme: { palette } }) => ({
-            height: 38,
+          root: ({ theme }) => ({
+            ...inputFrame(theme, '.MuiOutlinedInput-notchedOutline'),
             '&.MuiInputBase-multiline': { height: 'auto', padding: '10px 12px', lineHeight: 1.6 },
-            '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: palette.text.secondary },
-            '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: palette.primary.main },
-            '&.Mui-error .MuiOutlinedInput-notchedOutline': { borderColor: palette.error.main },
-            '&.Mui-disabled': { backgroundColor: palette.action.disabledBackground },
-            '&.Mui-disabled .MuiOutlinedInput-notchedOutline': { borderColor: palette.divider },
-            [narrow]: { height: 42 },
           }),
           input: ({ theme: { palette } }) => ({
             padding: '0 10px',
             '&::placeholder': { color: palette.text.secondary, opacity: 1 },
             '&.MuiInputBase-inputMultiline': { padding: 0 },
           }),
-          notchedOutline: ({ theme: { palette } }) => ({
-            top: 0,
-            borderColor: palette.lineStrong,
-            '& legend': { display: 'none' },
+          notchedOutline: ({ theme }) => inputOutline(theme),
+        },
+      },
+      // 날짜 입력란은 MUI X가 따로 그리므로 위와 같은 모양을 한 번 더 준다.
+      MuiPickersOutlinedInput: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            ...inputFrame(theme, '.MuiPickersOutlinedInput-notchedOutline'),
+            padding: '0 0 0 10px',
+            fontVariantNumeric: 'tabular-nums',
+          }),
+          notchedOutline: ({ theme }) => inputOutline(theme),
+        },
+      },
+      MuiPickersInputBase: {
+        styleOverrides: {
+          // 비어 있을 때 보이는 형식(YYYY-MM-DD)도 예시 글자의 색을 쓴다.
+          sectionsContainer: ({ theme: { palette } }) => ({
+            variants: [
+              {
+                props: { isFieldValueEmpty: true },
+                style: { color: palette.text.secondary, opacity: 1 },
+              },
+            ],
           }),
         },
       },
       MuiFormHelperText: {
         styleOverrides: {
-          root: ({ theme: { typography } }) => ({ ...typography.caption, margin: '3px 0 0' }),
+          root: ({ theme: { typography } }) => ({
+            ...typography.caption,
+            display: 'flex',
+            gap: 4,
+            margin: '3px 0 0',
+            '& .MuiSvgIcon-root': { marginTop: 2 },
+          }),
         },
       },
       MuiTableCell: {
@@ -259,6 +297,7 @@ export const theme = createTheme(
             },
             [narrow]: { minWidth: 40, height: 40 },
           }),
+          icon: ({ theme: { palette } }) => ({ color: palette.text.secondary }),
         },
       },
     },
