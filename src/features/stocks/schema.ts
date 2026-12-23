@@ -57,7 +57,7 @@ export const mistakeTypesSchema = z.array(
   z.object({ code: z.string(), code_name: z.string(), enabled: z.boolean() }),
 );
 
-/** 화면의 "작성일시".목록의 조회와 정렬도 서버가 같은 값으로 한다. */
+/** 화면의 "작성일시". 목록의 조회와 정렬도 서버가 같은 값으로 한다. */
 export const writtenAt = (journal: Pick<JournalSummary, 'created_at' | 'updated_at'>) =>
   journal.updated_at ?? journal.created_at;
 
