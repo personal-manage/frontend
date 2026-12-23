@@ -41,8 +41,12 @@ function pnlOf({ stocks }: SavedJournal) {
   };
 }
 
+// 고치는 사이에 1년이 지난 것으로 보는 일지
+const expired = new Set<string>();
+
 /** 매수일이 1년 안이면 봉과 선을 바꿀 수 있다. 1년 전에 같은 날짜가 없으면 2월 28일로 본다. */
-function isChartEditable({ bought_at: bought }: SavedStock): boolean {
+function isChartEditable({ bought_at: bought }: SavedStock, journalId: string): boolean {
+  if (expired.has(journalId)) return false;
   const today = formatKoreanDate(Date.now() / 1000);
   const limit = `${Number(today.slice(0, 4)) - 1}${today.slice(4).replace('-02-29', '-02-28')}`;
   return formatKoreanDate(toSeconds(bought)) >= limit;
@@ -54,7 +58,7 @@ function toResponse(journal: SavedJournal, status = 200): Response {
     ...stock,
     stock_name: stockName(stock.stock_code),
     holding_days: stock.sold_at && (day(stock.sold_at) - day(stock.bought_at)) / DAY,
-    chart_editable: isChartEditable(stock),
+    chart_editable: isChartEditable(stock, journal.journal_id),
   }));
   const { total_realized_pnl } = pnlOf(journal);
   return Response.json({ ...journal, total_realized_pnl, stocks }, { status });
@@ -152,6 +156,8 @@ export function updateJournal(journalId: string, sent: unknown): Response {
     return fail(409, '다른 곳에서 먼저 수정했습니다.');
   }
   if (version !== before.updated_at) return fail(409, '다른 곳에서 먼저 수정했습니다.');
+  // 이 예시는 저장을 누를 때 매수한 지 1년이 지난다.
+  if (before.title.includes('곧 1년')) expired.add(journalId);
   const refused = refusedStocks(values, before);
   return refused ? refuse(refused) : toResponse(replace(values));
 }
@@ -167,7 +173,7 @@ function refusedStocks({ stocks }: JournalBody, before?: SavedJournal) {
       ),
     );
     if (!allowed) fields[`stocks.${index}.mistake_type_codes`] = '고를 수 없는 실수유형입니다.';
-    if (old && !isChartEditable(old) && chartValue(old) !== chartValue(stock)) {
+    if (old && before && !isChartEditable(old, before.journal_id) && chartValue(old) !== chartValue(stock)) {
       fields[`stocks.${index}.chart_editable`] = '매수한 지 1년이 지나 바꿀 수 없습니다.';
     }
   });
