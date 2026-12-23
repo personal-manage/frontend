@@ -5,6 +5,7 @@ import { type Control, useController } from 'react-hook-form';
 import { toDateTime, toDateTimeString } from '@/shared/lib/date';
 import type { JournalFieldName, JournalFormValues } from '../schema';
 import { ErrorMessage } from './ErrorMessage';
+import { useSettledInput } from './useSettledInput';
 
 interface DateTimeInputProps {
   name?: string;
@@ -25,6 +26,7 @@ export function DateTimeInput(props: DateTimeInputProps) {
   const { name, label, help, required, disableFuture, value, error, onChange, onBlur, ref } = props;
   // 다시 그릴 때 객체가 바뀌면 입력 중인 시각이 지워진다. 컴파일러가 value가 같을 때 재사용한다.
   const time = toDateTime(value);
+  const settled = useSettledInput();
 
   return (
     <DateTimePicker
@@ -42,6 +44,7 @@ export function DateTimeInput(props: DateTimeInputProps) {
         // 오류가 있을 때 초점이 숨은 input이 아니라 보이는 연도 칸으로 간다.
         field: { fieldRef: (field) => ref(field && { focus: () => field.focusField() }) },
         textField: {
+          ...settled,
           onBlur,
           required,
           error: error !== undefined,
