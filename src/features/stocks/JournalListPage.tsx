@@ -7,7 +7,9 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import type { Theme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -41,6 +43,7 @@ export function JournalListPage() {
   const query = journalListQuery({ filter, page });
   const { data } = useSuspenseQuery(query);
   const pageCount = Math.ceil(data.total_count / PAGE_SIZE);
+  const narrow = useMediaQuery<Theme>((theme) => theme.breakpoints.down('md'));
 
   const search = (next: JournalFilter) => {
     const url = listUrl(next);
@@ -59,6 +62,8 @@ export function JournalListPage() {
           <Pagination
             count={pageCount}
             page={page}
+            // 좁은 화면에서도 한 줄에 들어가게 지금 쪽 둘레만 보인다.
+            {...(narrow && { siblingCount: 0, boundaryCount: 0 })}
             sx={{ ml: { xs: -1.25, md: 0 } }}
             renderItem={(item) => (
               <PaginationItem {...item} component={Link} to={listUrl(filter, item.page ?? 1)} />

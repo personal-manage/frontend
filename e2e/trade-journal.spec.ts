@@ -330,3 +330,42 @@ test('좁은 화면에서 옆으로 밀리지 않고 달력으로 날짜를 고�
   await page.getByRole('button', { name: '조회' }).click();
   await expect(page).toHaveURL(`${LIST}?from=2026-01-09`);
 });
+
+for (const width of [320, 375]) {
+  test(`폭 ${width}에서 쪽이 많아도 쪽 번호가 고정 줄 안에 한 줄로 들어간다`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    let total = 0;
+    await mockList(page, () => ({ items: many(20), total_count: total }));
+    const pager = page.getByRole('navigation', { name: '페이지네이션 네비게이션' });
+    for (const [count, last] of [
+      [121, 7],
+      [2001, 101],
+    ] as const) {
+      total = count;
+      for (const current of [1, 4, last]) {
+        await page.goto(`${LIST}?page=${current}`);
+        await expect(pager.locator('[aria-current="page"]')).toHaveText(String(current));
+        const box = await pager.boundingBox();
+        expect(box?.height).toBe(40);
+        expect(box?.y).toBeGreaterThanOrEqual(800 - 52);
+        const right = await pager
+          .getByRole('listitem')
+          .last()
+          .evaluate((item) => item.getBoundingClientRect().right);
+        expect(right).toBeLessThanOrEqual(width - 16);
+      }
+    }
+  });
+}
+
+test('폭 320에서 날짜가 잘리지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await mockList(page, () => ({ items: many(1), total_count: 1 }));
+  await page.goto(`${LIST}?from=2026-01-05&to=2026-01-09`);
+  for (const name of ['작성일 시작', '작성일 끝']) {
+    const field = page.getByRole('group', { name, exact: true });
+    const day = await field.getByRole('spinbutton', { name: '일', exact: true }).boundingBox();
+    const button = await field.getByRole('button').boundingBox();
+    expect((day?.x ?? 0) + (day?.width ?? 0)).toBeLessThanOrEqual(button?.x ?? 0);
+  }
+});

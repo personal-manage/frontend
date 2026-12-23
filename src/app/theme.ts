@@ -298,6 +298,7 @@ export const theme = createTheme(
             [narrow]: { minWidth: 40, height: 40 },
           }),
           icon: ({ theme: { palette } }) => ({ color: palette.text.secondary }),
+          ellipsis: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center' },
         },
       },
     },

@@ -61,7 +61,7 @@ export function JournalFilterForm({ filter, onSearch }: JournalFilterFormProps) 
           작성일
         </Typography>
         {/* 덜 넣은 날짜는 값이 없어 reset으로 지워지지 않으므로 key로 새로 그린다. */}
-        <Box key={clearCount} sx={{ display: 'flex', gap: 0.75 }}>
+        <Box key={clearCount} sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
           <DateField name="from" label="작성일 시작" control={control} />
           <Box component="span" aria-hidden sx={{ lineHeight: { xs: '42px', md: '38px' } }}>
             ~
@@ -132,7 +132,8 @@ function DateField({ name, label, control }: DateFieldProps) {
               {error.message}
             </>
           ),
-          sx: { width: { md: 159 }, flex: { xs: 1, md: 'none' }, minWidth: 0 },
+          // 150px보다 좁으면 날짜의 끝이 잘리므로 끝일을 다음 줄로 내린다.
+          sx: { width: { md: 159 }, flex: { xs: 1, md: 'none' }, minWidth: 150 },
           // 보이는 이름은 두 입력란 위의 "작성일" 하나다.
           slotProps: { inputLabel: { sx: visuallyHidden } },
         },
