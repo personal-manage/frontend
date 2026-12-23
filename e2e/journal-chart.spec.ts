@@ -616,3 +616,40 @@ for (const width of [320, 340, 359, 360, 375, 800, 801, 1100, 1101, 1440]) {
     ).toBe(0);
   });
 }
+
+test('이어 받는 중에 끝에서 더 가려 해도 끝이라고 알리지 않는다', async ({ page }) => {
+  const loading = hold();
+  await open(page, [stock(1, { chart_interval: '1d' })], async (route) => {
+    if (new URL(route.request().url()).searchParams.has('before')) await loading.gate;
+    await candles()(route);
+  });
+  await expect(image(page)).toBeVisible();
+  const notices = chart(page).getByText(/왼쪽 끝입니다|더 이전의 봉이 없습니다/);
+  for (let i = 0; i < 16; i += 1) await press(page, '이전으로 이동');
+  await expect(range(page)).toBeAttached();
+  await expect(notices).toHaveCount(0);
+  loading.release();
+  await expect(image(page)).toHaveAccessibleName(/2024-01-01부터/);
+  await expect(notices).toHaveCount(0);
+});
+
+test('봉과 선이 바뀌면 앞 차트의 안내가 남지 않는다', async ({ page }) => {
+  const stocks = [stock(1, { chart_interval: '1d', chart_lines: [horizontal('99999')] })];
+  await open(page, stocks);
+  const outside = chart(page).getByText('보이는 가격 범위 밖에 있습니다');
+  await expect(outside).toBeVisible();
+  stocks[0] = stock(1, { chart_interval: '1h' });
+  await returnToWindow(page);
+  await expect(image(page)).toHaveAccessibleName(/1시간봉 차트.*선 0개$/);
+  await expect(outside).toHaveCount(0);
+});
+
+test('좁은 화면에서도 처음부터 매수까지 보인다', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const bought = stock(1, { bought_at: '2024-02-15T10:00:00+09:00' });
+  await open(page, [bought], candles({ first: '2024-02-12' }));
+  await expect(image(page)).toBeVisible();
+  // 매수 앞의 여유까지 이미 보이므로 더 옮길 곳이 없다.
+  await press(page, '이전으로 이동');
+  await expect(chart(page).getByText('더 이전의 봉이 없습니다')).toBeVisible();
+});

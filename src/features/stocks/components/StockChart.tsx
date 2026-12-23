@@ -17,7 +17,7 @@ export function StockChart({ stock }: { stock: JournalStock }) {
   const candles = useStockCandles(stock, near);
   const { series, failedSide } = candles;
   const handleRef = useRef<ChartHandle>(null);
-  const look = useChartLook(candles.loadMore);
+  const look = useChartLook(candles);
   // 누른 버튼이 사라지므로 초점을 차트 구역으로 옮긴다.
   const retry = (run: () => void) => {
     ref.current?.focus();
@@ -58,7 +58,7 @@ export function StockChart({ stock }: { stock: JournalStock }) {
 }
 
 /** 보이는 구간과, 버튼이나 끌기로 움직이는 중인지. */
-function useChartLook(loadMore: (view: ChartView) => void) {
+function useChartLook({ series, loadMore }: ReturnType<typeof useStockCandles>) {
   const [view, setView] = useState<ChartView | null>(null);
   const [hovered, setHovered] = useState<Candle | null>(null);
   const [outside, setOutside] = useState(0);
@@ -93,7 +93,10 @@ function useChartLook(loadMore: (view: ChartView) => void) {
     startPan: (direction: -1 | 1) => {
       start('button');
       if (!view) return;
-      if ((direction < 0 ? view.before : view.after) <= 0) setBlocked(direction);
+      const [left, edge] =
+        direction < 0 ? [view.before, series?.before] : [view.after, series?.after];
+      // 이어 받을 봉이 있으면 아직 끝이 아니다.
+      if (left <= 0 && edge !== 'more') setBlocked(direction);
       // 이미 끝이면 구간이 바뀌지 않아 알림이 오지 않는다.
       loadMore(view);
     },

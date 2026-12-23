@@ -1,5 +1,6 @@
 import ArticleOutlined from '@mui/icons-material/ArticleOutlined';
 import MenuIcon from '@mui/icons-material/Menu';
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Drawer from '@mui/material/Drawer';
 import IconButton from '@mui/material/IconButton';
@@ -10,6 +11,7 @@ import type { Theme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useState } from 'react';
 import { NavLink, Outlet, ScrollRestoration, useNavigation } from 'react-router';
+import { usesMock } from '@/shared/api/http';
 import { LoadingBar } from './LoadingBar';
 
 const APP_NAME = '통합 관리 프로그램';
@@ -36,6 +38,11 @@ export function Layout() {
         </Box>
       )}
       <Box component="main">
+        {usesMock && (
+          <Alert severity="info" role="note" sx={{ m: 1 }}>
+            예시 데이터입니다. 저장한 내용은 새로고침하면 사라집니다.
+          </Alert>
+        )}
         {loading && <LoadingBar />}
         <Outlet />
         <ScrollRestoration />

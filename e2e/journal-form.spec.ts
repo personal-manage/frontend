@@ -489,6 +489,8 @@ test('저장하지 않은 입력이 있으면 나가기 전에 묻는다', async
   // 바꾼 것이 없거나 처음으로 돌아왔으면 묻지 않는다.
   await add(page).click();
   await removeButton(page, 2).click();
+  // 초점은 조금 뒤에 옮겨 간다. 기다리지 않으면 제목에 쓸 글이 종목코드로 들어간다.
+  await expect(field(page, 1, '종목코드')).toBeFocused();
   await title(page).fill('가');
   await title(page).fill('');
   await cancel.click();
