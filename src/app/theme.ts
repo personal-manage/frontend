@@ -67,7 +67,7 @@ export const theme = createTheme(
       h3: { fontSize: 15, fontWeight: 600, lineHeight: 1.5, letterSpacing: 0 },
       h4: { fontSize: 19, fontWeight: 600, lineHeight: 1.4, letterSpacing: 0 },
       body1: { fontSize: 15, lineHeight: 1.5, letterSpacing: 0 },
-      body2: { fontSize: 13, lineHeight: '20px', letterSpacing: 0 },
+      body2: { fontSize: 13, fontWeight: 500, lineHeight: '20px', letterSpacing: 0 },
       button: {
         fontSize: 14,
         fontWeight: 500,
@@ -183,7 +183,6 @@ export const theme = createTheme(
             position: 'static',
             transform: 'none',
             marginBottom: 4,
-            fontWeight: 500,
             color: palette.text.primary,
             '&.Mui-focused': { color: palette.text.primary },
             '&.Mui-error': { color: palette.error.main },
@@ -233,7 +232,6 @@ export const theme = createTheme(
           head: ({ theme: { palette, typography } }) => ({
             ...typography.body2,
             height: 38,
-            fontWeight: 500,
             whiteSpace: 'nowrap',
             color: palette.text.secondary,
             borderTop: `1px solid ${palette.text.primary}`,
@@ -250,6 +248,7 @@ export const theme = createTheme(
             height: 30,
             margin: '0 1px',
             border: '1px solid transparent',
+            fontWeight: 400,
             fontVariantNumeric: 'tabular-nums',
             '&:hover': { backgroundColor: palette.primarySoft },
             '&.Mui-selected, &.Mui-selected:hover': {
