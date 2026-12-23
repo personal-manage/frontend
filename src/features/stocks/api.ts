@@ -1,4 +1,10 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  type QueryKey,
+  queryOptions,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
 import {
   filledFilter,
@@ -57,14 +63,23 @@ export function useCreateJournal() {
     onSuccess: (journal) => {
       queryClient.setQueryData(journalQuery(journal.journal_id).queryKey, journal);
     },
-    // 실패로 보여도 저장됐을 수 있으므로 늘 버린다.
-    onSettled: () => {
-      const lists = { queryKey: keys.journalLists };
-      // 무효로 표시만 하면 loader가 예전 목록을 먼저 보인다. 지금 보이는 목록만 다시 조회한다.
-      queryClient.removeQueries({ ...lists, type: 'inactive' });
-      void queryClient.invalidateQueries(lists);
-    },
+    // 실패로 보여도 저장됐을 수 있으므로 늘 새로 조회하게 한다.
+    onSettled: () => refresh(queryClient, keys.journalLists),
   });
+}
+
+/** 받아 둔 것을 예전 것으로 표시한다. 보이는 것은 바로, 나머지는 다음에 열 때 loader가 조회한다. */
+function refresh(queryClient: QueryClient, queryKey: QueryKey) {
+  const loading = queryClient
+    .getQueryCache()
+    .findAll({ queryKey, type: 'inactive', fetchStatus: 'fetching' });
+  void queryClient.invalidateQueries({ queryKey });
+  for (const query of loading) {
+    // 저장이 끝나기 전에 보낸 조회라 예전 값이 올 수 있다. 끊으면 이동이 실패하므로 끝난 뒤 표시한다.
+    void Promise.allSettled([query.promise]).then(() =>
+      queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true }),
+    );
+  }
 }
 
 export const mistakeTypesQuery = queryOptions({
