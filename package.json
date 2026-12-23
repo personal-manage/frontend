@@ -1,0 +1,49 @@
+{
+  "name": "stock-manage-frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": "^22.22.0 || ^24.11.0 || >=26.0.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --deny-warnings src e2e playwright.config.ts && node scripts/check-suppressions.mjs",
+    "prepare": "[ ! -e .git ] || ! command -v git >/dev/null || git config --local core.hooksPath .githooks"
+  },
+  "dependencies": {
+    "@emotion/react": "11.14.0",
+    "@emotion/styled": "11.14.1",
+    "@hookform/resolvers": "7.0.24",
+    "@mui/icons-material": "9.6.0",
+    "@mui/material": "9.6.0",
+    "@mui/x-data-grid": "9.20.0",
+    "@mui/x-date-pickers": "9.20.0",
+    "@tanstack/react-query": "5.108.9",
+    "axios": "1.22.0",
+    "dayjs": "1.11.23",
+    "lightweight-charts": "5.4.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.94.0",
+    "react-router": "8.5.5",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@babel/core": "8.1.9",
+    "@playwright/test": "1.66.1",
+    "@rolldown/plugin-babel": "0.3.2",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "babel-plugin-react-compiler": "1.0.0",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  }
+}
