@@ -27,10 +27,26 @@ interface JournalFilterFormProps {
   onSearch: (filter: JournalFilter) => void;
 }
 
-export function JournalFilterForm({ filter, onSearch }: JournalFilterFormProps) {
+/**
+ * 입력란이 따를 조건. 조회하면 응답을 기다리지 않고 조회한 조건으로 바꾸어,
+ * 기다리는 동안 입력한 글자를 응답이 지우지 않는다. 주소의 조건이 바뀌면 다시 주소를 따른다.
+ */
+function useFormValues(filter: JournalFilter) {
+  const inUrl = JSON.stringify(filter);
+  const [searched, setSearched] = useState<{ filter: JournalFilter; inUrl: string }>();
+  if (searched && searched.inUrl !== inUrl) setSearched(undefined);
+
+  return {
+    values: searched?.inUrl === inUrl ? searched.filter : filter,
+    markSearched: (next: JournalFilter) => setSearched({ filter: next, inUrl }),
+  };
+}
+
+function useJournalFilterForm({ filter, onSearch }: JournalFilterFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
+  const { values: formValues, markSearched } = useFormValues(filter);
   const { control, register, handleSubmit, reset } = useForm<JournalFilter>({
-    values: filter,
+    values: formValues,
     // DatePicker는 덜 넣은 날짜를 onChange로 알리지 않는다. 값이 비어 있으면 입력란의 글자를 검사한다.
     resolver: (values, context, options) => {
       const typed = new FormData(formRef.current ?? undefined);
@@ -41,11 +57,21 @@ export function JournalFilterForm({ filter, onSearch }: JournalFilterFormProps) 
   });
   const [clearCount, setClearCount] = useState(0);
 
+  const search = (next: JournalFilter) => {
+    markSearched(next);
+    onSearch(next);
+  };
   const clear = () => {
     reset(EMPTY_FILTER, { keepFieldsRef: true });
     setClearCount(clearCount + 1);
-    onSearch(EMPTY_FILTER);
+    search(EMPTY_FILTER);
   };
+
+  return { formRef, control, register, submit: handleSubmit(search), clear, clearCount };
+}
+
+export function JournalFilterForm(props: JournalFilterFormProps) {
+  const { formRef, control, register, submit, clear, clearCount } = useJournalFilterForm(props);
 
   return (
     <Box
@@ -53,22 +79,11 @@ export function JournalFilterForm({ filter, onSearch }: JournalFilterFormProps) 
       role="search"
       noValidate
       ref={formRef}
-      onSubmit={(event) => void handleSubmit(onSearch)(event)}
+      onSubmit={(event) => void submit(event)}
       sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2, rowGap: 1.5, pt: { md: 0.75 }, pb: 2.75 }}
     >
-      <Box role="group" aria-label="작성일" sx={{ width: { xs: '100%', md: 'auto' } }}>
-        <Typography variant="body2" aria-hidden sx={{ mb: 0.5 }}>
-          작성일
-        </Typography>
-        {/* 덜 넣은 날짜는 값이 없어 reset으로 지워지지 않으므로 key로 새로 그린다. */}
-        <Box key={clearCount} sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-          <DateField name="from" label="작성일 시작" control={control} />
-          <Box component="span" aria-hidden sx={{ lineHeight: { xs: '42px', md: '38px' } }}>
-            ~
-          </Box>
-          <DateField name="to" label="작성일 끝" control={control} />
-        </Box>
-      </Box>
+      {/* 덜 넣은 날짜는 값이 없어 reset으로 지워지지 않으므로 key로 새로 그린다. */}
+      <PeriodFields key={clearCount} control={control} />
       <TextField
         label="제목"
         id="journal-filter-title"
@@ -91,6 +106,23 @@ export function JournalFilterForm({ filter, onSearch }: JournalFilterFormProps) 
         <Button color="inherit" onClick={clear}>
           초기화
         </Button>
+      </Box>
+    </Box>
+  );
+}
+
+function PeriodFields({ control }: Pick<DateFieldProps, 'control'>) {
+  return (
+    <Box role="group" aria-label="작성일" sx={{ width: { xs: '100%', md: 'auto' } }}>
+      <Typography variant="body2" aria-hidden sx={{ mb: 0.5 }}>
+        작성일
+      </Typography>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+        <DateField name="from" label="작성일 시작" control={control} />
+        <Box component="span" aria-hidden sx={{ lineHeight: { xs: '42px', md: '38px' } }}>
+          ~
+        </Box>
+        <DateField name="to" label="작성일 끝" control={control} />
       </Box>
     </Box>
   );

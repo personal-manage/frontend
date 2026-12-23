@@ -57,7 +57,7 @@ test('한 줄에 일지 하나를 받은 순서대로 보인다', async ({ page 
     '2026-01-02 20:00',
   ]);
   await expect(page.getByText('전체 3건')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: '페이지' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: '페이지네이션' })).toHaveCount(0);
 });
 
 test('금액을 받은 그대로 보이고 0과 미입력을 구분한다', async ({ page }) => {
@@ -196,6 +196,16 @@ test('날짜를 덜 넣거나 끝일이 빠르면 조회하지 않고 알린다'
   await expect(page.getByRole('group', { name: '작성일 끝' })).toContainText('YYYY-MM-DD');
 });
 
+test('시작일만 덜 넣으면 시작일의 오류만 보인다', async ({ page }) => {
+  await mockList(page, () => ({ items: many(1), total_count: 1 }));
+  await page.goto(`${LIST}?from=2026-01-05&to=2026-01-09`);
+  await page.getByRole('spinbutton', { name: '일', exact: true }).first().click();
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('날짜를 끝까지 입력해 주세요.')).toBeVisible();
+  await expect(page.getByText('시작일과 같거나 늦은 날짜를 입력해 주세요.')).toHaveCount(0);
+});
+
 test('주소의 틀린 값은 무시한다', async ({ page }) => {
   const sent = await mockList(page, () => ({ items: many(1), total_count: 1 }));
   for (const search of ['page=0', 'page=abc', 'page=1.5', 'from=2026-02-30', 'from=2026-02-01&to=2026-01-01']) {
@@ -272,6 +282,36 @@ test('불러오는 동안 메뉴와 이미 있던 목록이 남는다', async ({
   await expect(rows(page)).toHaveCount(1);
   release();
   await expect(page).toHaveURL(`${LIST}?title=a`);
+});
+
+test('조회 중에 입력한 글자를 응답이 지우지 않는다', async ({ page }) => {
+  let release = () => {};
+  let gate = Promise.resolve();
+  await mockList(page, async () => {
+    await gate;
+    return { items: many(1), total_count: 1 };
+  });
+  await page.goto(`${LIST}?title=a`);
+  await expect(rows(page)).toHaveCount(1);
+
+  gate = new Promise((resolve) => (release = resolve));
+  await input(page, '제목').fill(' b ');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('progressbar')).toBeVisible();
+  await input(page, '종목코드').fill('005');
+  release();
+  await expect(page).toHaveURL(`${LIST}?title=b`);
+  await expect(page.getByRole('progressbar')).toBeHidden();
+  await expect(input(page, '제목')).toHaveValue('b');
+  await expect(input(page, '종목코드')).toHaveValue('005');
+
+  // 조회하지 않은 글자는 남기지 않고 주소의 조건으로 돌아간다.
+  await page.goBack();
+  await expect(input(page, '제목')).toHaveValue('a');
+  await expect(input(page, '종목코드')).toHaveValue('');
+  await page.goForward();
+  await expect(input(page, '제목')).toHaveValue('b');
+  await expect(input(page, '종목코드')).toHaveValue('');
 });
 
 const failures: Record<string, (route: Route) => Promise<void>> = {

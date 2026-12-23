@@ -35,7 +35,12 @@ export const journalFilterSchema = z
     title: z.string().trim(),
     stock_code: z.string().trim(),
   })
-  .refine(isOrdered, { path: ['to'], error:'시작일과 같거나 늦은 날짜를 입력해 주세요.' });
+  .refine(isOrdered, {
+    path: ['to'],
+    error: '시작일과 같거나 늦은 날짜를 입력해 주세요.',
+    // 덜 넣은 날짜는 비교할 수 없으므로 그 날짜의 오류만 보인다.
+    when: ({ issues }) => issues.length === 0,
+  });
 export type JournalFilter = z.infer<typeof journalFilterSchema>;
 
 export const EMPTY_FILTER: JournalFilter = { from: '', to: '', title: '', stock_code: '' };
