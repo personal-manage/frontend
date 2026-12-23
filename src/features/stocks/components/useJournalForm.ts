@@ -64,8 +64,7 @@ export function useJournalForm({ defaultValues, save, onSaved, edit }: JournalFo
 
   const onError = (error: Error) => {
     busyRef.current = false;
-    const lineCounts = form.getValues('stocks').map((stock) => stock.chart_lines.length);
-    const { fields, failure: reason } = readFailure(error, lineCounts, Boolean(edit));
+    const { fields, failure: reason } = readFailure(error, form.getValues('stocks'), Boolean(edit));
     // 입력란이 다시 열리고 오류가 그려진 뒤에 초점을 옮긴다.
     flushSync(() => {
       setSaving(false);
@@ -162,7 +161,7 @@ function withTypedTimes(values: JournalFormValues, form: HTMLFormElement | null)
 }
 
 /** 저장 오류를 입력란에 보일 것과 폼 위에 알릴 것으로 나눈다. */
-function readFailure(error: Error, lineCounts: number[], editing: boolean) {
+function readFailure(error: Error, stocks: JournalFormValues['stocks'], editing: boolean) {
   const response = rejectedResponse(error);
   if (!response) return { fields: [], failure: { kind: 'unsure' } as const };
   if (editing && response.status === 409) {
@@ -173,7 +172,11 @@ function readFailure(error: Error, lineCounts: number[], editing: boolean) {
   }
 
   const sent = response.status === 400 ? rejectionSchema.parse(response.data).fields : {};
-  const names = journalFieldNames(lineCounts);
+  // 1년이 지난 종목은 봉과 선을 보기만 해, 오류를 보일 자리가 없다.
+  const hasPlace = (name: string) =>
+    !stocks.some((stock, at) => !stock.chart_editable && name.startsWith(`stocks.${at}.chart_`));
+  const lineCounts = stocks.map((stock) => stock.chart_lines.length);
+  const names = journalFieldNames(lineCounts).filter(hasPlace);
   const fields = names.flatMap((name): [JournalFieldName, string][] =>
     sent[name] === undefined ? [] : [[name, sent[name]]],
   );

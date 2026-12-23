@@ -380,6 +380,25 @@ test('서버가 거부한 선은 위치마다 맞는 곳에 보인다', async ({
   await expect(page.getByText('확인할 입력란')).toHaveCount(0);
 });
 
+test('1년이 지난 종목의 봉과 선이 거부되면 폼 위에서 이유를 알린다', async ({ page }) => {
+  const server = await mock(page, { detail: give({ ...locked, stock_code: 'EX0005' }, open1) });
+  await openEdit(page);
+  await title(page).fill('고친 제목');
+  const alert = page.getByRole('alert').filter({ hasText: '서버 문구' });
+  for (const [index, field] of ['chart_lines.0.price', 'chart_lines', 'chart_interval'].entries()) {
+    server.save = reject(400, { [`stocks.0.${field}`]: `서버 문구 ${index}` });
+    await save(page).click();
+    await expect(alert).toContainText(`서버 문구 ${index}`);
+    await expect(alert).toBeFocused();
+    await expect(page.getByText('확인할 입력란')).toHaveCount(0);
+  }
+  // 바꿀 수 있는 종목의 것은 입력란에 보인다.
+  server.save = reject(400, { 'stocks.0.chart_lines': '앞 종목', 'stocks.1.chart_lines.0.price': '뒤 종목' });
+  await save(page).click();
+  await expect(chart(page, 2).getByText('뒤 종목')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: '앞 종목' })).toBeVisible();
+});
+
 for (const [name, answer, blocked] of [
   ['500', reject(500), false],
   ['404', reject(404), true],
