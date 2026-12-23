@@ -102,7 +102,7 @@ export function JournalFilterForm(props: JournalFilterFormProps) {
       />
       {/* 입력란의 이름 높이(24px)만큼 내려 입력란과 줄을 맞춘다. */}
       <Box sx={{ display: 'flex', gap: 0.5, mt: { md: 3 } }}>
-        <Button type="submit" variant="contained">
+        <Button type="submit" variant="outlined">
           조회
         </Button>
         <Button color="inherit" onClick={clear}>

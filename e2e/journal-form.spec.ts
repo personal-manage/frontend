@@ -715,14 +715,20 @@ for (const width of [320, 340, 359, 360, 375, 800, 801, 899, 900, 1100, 1101, 14
   });
 }
 
-test('일지가 없는 목록에도 작성 버튼이 하나 있다', async ({ page }) => {
-  await mock(page, { list: (route) => route.fulfill({ json: { items: [], total_count: 0 } }) });
+test('목록에서 채운 버튼은 작성 버튼 하나이고 일지가 없어도 같다', async ({ page }) => {
+  const server = await mock(page);
   const write = page.getByRole('link', { name: '일지 쓰기' });
-  for (const search of ['', '?title=a', '?page=3']) {
+  const check = async (search: string) => {
     await page.goto(`${LIST}${search}`);
     await expect(write).toHaveCount(1);
     await expect(write).toBeInViewport({ ratio: 1 });
-  }
+    await expect(page.locator('.MuiButton-contained')).toHaveText(['일지 쓰기']);
+  };
+  await check('');
+  server.list = (route) => route.fulfill({ json: { items: [], total_count: 1 } });
+  await check('?page=9');
+  server.list = (route) => route.fulfill({ json: { items: [], total_count: 0 } });
+  for (const search of ['', '?title=a', '?page=3']) await check(search);
   await write.click();
   await page.getByRole('link', { name: '취소' }).click();
   await expect(page).toHaveURL(`${LIST}?page=3`);
