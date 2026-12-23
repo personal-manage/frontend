@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { type FocusEvent, useState } from 'react';
+import { type FocusEvent, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { type Control, type UseFormReturn, useFormState, useWatch } from 'react-hook-form';
 import { candlesQuery } from '../api';
@@ -33,6 +33,7 @@ export function useChartStock(options: ChartStockOptions) {
   });
   const { owner, changeOwner } = useChartOwner(options);
   const [shown, setShown] = useState(() => read(getValues(name), owner));
+  const afterPress = useAfterPress();
 
   const show = (code: string) => {
     const next = read(getValues(name), code);
@@ -166,15 +167,31 @@ function staysInside({ target, relatedTarget }: FocusEvent) {
 /**
  * 다른 곳을 눌러 벗어났으면 손을 뗀 뒤에 한다.
  * 누르는 사이에 차트의 높이가 바뀌면 아래의 버튼이 밀려 누른 것이 사라진다.
+ * `:active`는 터치에서 손을 뗀 뒤에도 남을 수 있어 쓰지 않는다.
  */
-function afterPress(run: () => void) {
-  if (!document.querySelector(':active')) return run();
-  const stop = new AbortController();
-  const release = () => {
-    stop.abort();
-    setTimeout(run);
+function useAfterPress() {
+  const pressedRef = useRef(false);
+  const waitingRef = useRef<() => void>(undefined);
+  useEffect(() => {
+    const stop = new AbortController();
+    const options = { signal: stop.signal, capture: true };
+    const press = () => (pressedRef.current = true);
+    const release = () => {
+      pressedRef.current = false;
+      // 터치는 손을 뗀 다음에 click까지 한꺼번에 오므로, 그것이 끝난 뒤에 한다.
+      setTimeout(() => {
+        waitingRef.current?.();
+        waitingRef.current = undefined;
+      });
+    };
+    document.addEventListener('pointerdown', press, options);
+    for (const type of ['pointerup', 'pointercancel', 'contextmenu']) {
+      document.addEventListener(type, release, options);
+    }
+    return () => stop.abort();
+  }, []);
+  return (run: () => void) => {
+    if (pressedRef.current) waitingRef.current = run;
+    else setTimeout(run);
   };
-  for (const type of ['pointerup', 'pointercancel']) {
-    document.addEventListener(type, release, { signal: stop.signal });
-  }
 }

@@ -576,3 +576,55 @@ test('고른 봉의 데이터가 없으면 일봉으로 바꿀 수 있다', asyn
   await expect(canvas(page, 1)).toHaveAccessibleName(/일봉/);
   await expect(chart(page, 1)).toContainText('선 2개 · 저장 전');
 });
+
+test.describe('터치 기기', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 800 } });
+
+  test('종목코드를 넣고 다른 곳을 한 번 누르면 차트에 반영한다', async ({ page }) => {
+    const { answer } = market();
+    await mock(page, { candles: answer });
+    await open(page);
+    const targets = [
+      stock(page, 1).getByRole('radio', { name: '지킴', exact: true }),
+      title(page),
+      field(page, 1, '매수가'),
+    ];
+    for (const [index, target] of targets.entries()) {
+      await code(page, 1).tap();
+      await code(page, 1).fill(`EX000${index + 1}`);
+      await target.tap();
+      await expect(target).toBeFocused();
+      await expect(canvas(page, 1)).toHaveAccessibleName(new RegExp(`\\(EX000${index + 1}\\)`));
+    }
+    await expect(targets[0]!).toBeChecked();
+    // 화면 자판의 "다음"은 누르지 않고 벗어난다.
+    await code(page, 1).tap();
+    await code(page, 1).fill('EX0004');
+    await code(page, 1).press('Tab');
+    await expect(canvas(page, 1)).toHaveAccessibleName(/\(EX0004\)/);
+  });
+
+  test('확인 창에서 바꾸기를 누르면 바꾼 종목의 차트가 나온다', async ({ page }) => {
+    const { answer } = market();
+    await mock(page, { detail: give(open1), candles: answer });
+    await openEdit(page);
+    await code(page, 1).tap();
+    await code(page, 1).fill('EX0009');
+    await title(page).tap();
+    await dialog(page).getByRole('button', { name: '바꾸기' }).tap();
+    await expect(canvas(page, 1)).toHaveAccessibleName(/\(EX0009\).*선 0개$/);
+  });
+
+  test('달력에서 확인을 누르면 고른 날에 표시한다', async ({ page }) => {
+    const { answer } = market();
+    await mock(page, { detail: give(open1), candles: answer });
+    await openEdit(page);
+    await expect(chart(page, 1)).toContainText('매도 표시: 2026-01-07');
+    await stock(page, 1).getByRole('button', { name: '매도일시 달력 열기' }).tap();
+    await dialog(page).getByRole('gridcell', { name: '6', exact: true }).tap();
+    await dialog(page).getByRole('button', { name: '다음', exact: true }).tap();
+    await dialog(page).getByRole('button', { name: '확인' }).tap();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(chart(page, 1)).toContainText('매도 표시: 2026-01-06');
+  });
+});
