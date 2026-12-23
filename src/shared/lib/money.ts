@@ -20,7 +20,7 @@ export function toNumberInput(value: Decimal | null): string {
   return value?.includes('.') ? value.replace(/\.?0+$/, '') : (value ?? '');
 }
 
-const signed =new Intl.NumberFormat('ko-KR', {
+const signed = new Intl.NumberFormat('ko-KR', {
   signDisplay: 'exceptZero',
   maximumFractionDigits: 4,
 });
