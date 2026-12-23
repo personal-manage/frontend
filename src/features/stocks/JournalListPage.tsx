@@ -74,7 +74,10 @@ export function JournalListPage() {
     >
       <JournalFilterForm filter={filter} onSearch={search} />
       {data.items.length > 0 ? (
-        <JournalTable items={data.items} totalCount={data.total_count} />
+        <>
+          <ListSummary totalCount={data.total_count} />
+          <JournalTable items={data.items} />
+        </>
       ) : (
         <EmptyList filter={filter} totalCount={data.total_count} />
       )}
@@ -82,58 +85,61 @@ export function JournalListPage() {
   );
 }
 
-function JournalTable({ items, totalCount }: { items: JournalSummary[]; totalCount: number }) {
+function ListSummary({ totalCount }: { totalCount: number }) {
   return (
-    <>
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          pb: 1,
-          typography: 'body2',
-          fontWeight: 400,
-          color: 'text.secondary',
-        }}
-      >
-        <span>
-          전체{' '}
-          <Box component="b" sx={{ color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>
-            {totalCount}
-          </Box>
-          건
-        </span>
-        <span>작성일시 최신순</span>
-      </Box>
-      <Table aria-label="매매일지 목록">
-        <TableHead>
-          <TableRow>
-            <TableCell>제목</TableCell>
-            <TableCell align="right" sx={{ width: { xs: 112, md: 230 } }}>
-              최종 실현손익
+    <Box
+      sx={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        pb: 1,
+        typography: 'body2',
+        fontWeight: 400,
+        color: 'text.secondary',
+      }}
+    >
+      <span>
+        전체{' '}
+        <Box component="b" sx={{ color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>
+          {totalCount}
+        </Box>
+        건
+      </span>
+      <span>작성일시 최신순</span>
+    </Box>
+  );
+}
+
+function JournalTable({ items }: { items: JournalSummary[] }) {
+  return (
+    <Table aria-label="매매일지 목록">
+      <TableHead>
+        <TableRow>
+          <TableCell>제목</TableCell>
+          <TableCell align="right" sx={{ width: { xs: 112, md: 230 } }}>
+            최종 실현손익
+          </TableCell>
+          <TableCell align="right" sx={{ width: { xs: 92, md: 170 } }}>
+            작성일시
+          </TableCell>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {items.map((journal) => (
+          <TableRow key={journal.journal_id} hover>
+            <TableCell>{journal.title}</TableCell>
+            <TableCell align="right">
+              <TotalPnl journal={journal} />
             </TableCell>
-            <TableCell align="right" sx={{ width: { xs: 92, md: 170 } }}>
-              작성일시
+            <TableCell
+              align="right"
+              sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
+            >
+              <WrittenAt time={writtenAt(journal)} />
             </TableCell>
           </TableRow>
-        </TableHead>
-        <TableBody>
-          {items.map((journal) => (
-            <TableRow key={journal.journal_id} hover>
-              <TableCell>{journal.title}</TableCell>
-              <TableCell align="right">
-                <TotalPnl journal={journal} />
-              </TableCell>
-              <TableCell
-                align="right"
-                sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
-              >
-                <WrittenAt time={writtenAt(journal)} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 
