@@ -9,7 +9,7 @@ import ListItemButton from '@mui/material/ListItemButton';
 import type { Theme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigation } from 'react-router';
+import { NavLink, Outlet, ScrollRestoration, useNavigation } from 'react-router';
 import { LoadingBar } from './LoadingBar';
 
 const APP_NAME = '통합 관리 프로그램';
@@ -38,6 +38,7 @@ export function Layout() {
       <Box component="main">
         {loading && <LoadingBar />}
         <Outlet />
+        <ScrollRestoration />
       </Box>
     </Box>
   );
