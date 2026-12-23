@@ -263,9 +263,11 @@ test('비어 있는 이유를 구분해 알린다', async ({ page }) => {
 });
 
 test('불러오는 동안 메뉴와 이미 있던 목록이 남는다', async ({ page }) => {
+  // 요청이 닿기 전에 풀어도 되게 미리 만들어 둔다.
   let release = () => {};
+  let gate = new Promise<void>((resolve) => (release = resolve));
   await mockList(page, async () => {
-    await new Promise<void>((resolve) => (release = resolve));
+    await gate;
     return { items: many(1), total_count: 1 };
   });
   const progress = page.getByRole('progressbar', { name: '불러오는 중' });
@@ -276,6 +278,7 @@ test('불러오는 동안 메뉴와 이미 있던 목록이 남는다', async ({
   await expect(rows(page)).toHaveCount(1);
   await expect(progress).toBeHidden();
 
+  gate = new Promise((resolve) => (release = resolve));
   await input(page, '제목').fill('a');
   await page.keyboard.press('Enter');
   await expect(progress).toBeVisible();
