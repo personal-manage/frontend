@@ -178,6 +178,17 @@ const situations = (): Situation[] => [
       }),
     ],
   ],
+  [
+    '선이 50개인 종목',
+    [
+      stock('EX0001', 13, {
+        chart_interval: '1h',
+        chart_lines: Array.from({ length: 25 }, (_, day) =>
+          lines(at(day + 14, '09:00'), at(day + 13, '13:00')),
+        ).flat(),
+      }),
+    ],
+  ],
 ];
 
 const COUNT = 45;

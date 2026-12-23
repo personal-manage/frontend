@@ -6,6 +6,7 @@ import { candlesQuery } from '../api';
 import {
   type ChartInterval,
   type ChartStock,
+  drawableLines,
   isSameCode,
   type JournalFormValues,
   type JournalStock,
@@ -18,6 +19,8 @@ interface ChartStockOptions {
   form: UseFormReturn<JournalFormValues>;
   /** 수정할 때 받은 종목. 작성할 때는 비어 있다. */
   saved: JournalStock[];
+  /** 종목코드가 바뀌어 봉과 선을 통째로 바꾼다. */
+  onReplace: () => void;
 }
 
 /**
@@ -28,10 +31,11 @@ export function useChartStock(options: ChartStockOptions) {
   const { index, form } = options;
   const { control, getValues } = form;
   const name = `stocks.${index}` as const;
-  const [typedCode, chart_interval, chart_lines] = useWatch({
+  const [typedCode, chart_interval] = useWatch({
     control,
-    name: [`${name}.stock_code`, `${name}.chart_interval`, `${name}.chart_lines`],
+    name: [`${name}.stock_code`, `${name}.chart_interval`],
   });
+  const chart_lines = useDrawnLines(control, index);
   const { owner, isFilled, changeOwner } = useChartOwner(options);
   const [shown, setShown] = useState(() => read(getValues(name), owner));
   const afterPress = useAfterPress();
@@ -73,8 +77,18 @@ export function useChartStock(options: ChartStockOptions) {
   };
 }
 
+/** 차트에 그릴 선. 선이 그대로면 같은 배열이라 차트가 다시 그리지 않는다. */
+function useDrawnLines(control: Control<JournalFormValues>, index: number) {
+  const name = `stocks.${index}` as const;
+  const [received, chart_lines, chart_editable] = useWatch({
+    control,
+    name: [`${name}.received`, `${name}.chart_lines`, `${name}.chart_editable`],
+  });
+  return drawableLines({ received, chart_lines, chart_editable });
+}
+
 /** 봉과 선이 어느 종목의 것인지. 종목코드를 비워도 남아 있어 다시 넣으면 이어진다. */
-function useChartOwner({ index, form, saved }: ChartStockOptions) {
+function useChartOwner({ index, form, saved, onReplace }: ChartStockOptions) {
   const { getValues, setValue, clearErrors } = form;
   const name = `stocks.${index}` as const;
   const [owner, setOwner] = useState(() => getValues(`${name}.stock_code`).trim());
@@ -94,14 +108,15 @@ function useChartOwner({ index, form, saved }: ChartStockOptions) {
       setValue(`${name}.chart_lines`, locked?.chart_lines ?? [], dirty);
       setValue(`${name}.chart_editable`, !locked, dirty);
       // 앞 종목의 봉과 선이 거부된 것은 새 종목과 관계없다.
-      clearErrors([`${name}.chart_interval`, `${name}.chart_editable`]);
+      clearErrors([`${name}.chart_interval`, `${name}.chart_lines`, `${name}.chart_editable`]);
+      onReplace();
       setReplaced(locked ? { interval } : null);
       setOwner(code);
     },
   };
 }
 
-interface CodeDialogOptions extends Omit<ChartStockOptions, 'saved'> {
+interface CodeDialogOptions extends Pick<ChartStockOptions, 'index' | 'form'> {
   owner: string;
   onConfirm: () => void;
 }

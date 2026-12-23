@@ -167,6 +167,43 @@ const typedInputs = {
 };
 const TYPED_FIELDS = Object.keys(typedInputs) as (keyof typeof typedInputs)[];
 
+const pointFormSchema = z.object({ time: z.string(), price: z.string() });
+/** 폼의 선. 가격은 넣은 글자이고, 고친 일시는 `YYYY-MM-DDTHH:mm`이다. 고치지 않은 값은 받은 그대로다. */
+const lineFormSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('horizontal'), price: z.string() }),
+  z.object({ type: z.literal('trend'), points: z.tuple([pointFormSchema, pointFormSchema]) }),
+]);
+export type LineFormValues = z.infer<typeof lineFormSchema>;
+
+export const MAX_LINES = 50;
+
+const lineInputs = {
+  price: priceInput.refine((text) => text.trim(), '가격을 입력해 주세요.'),
+  time: z
+    .string()
+    .refine((text) => isDateTime(toTimeInput(text)), '날짜와 시각을 끝까지 입력해 주세요.'),
+};
+
+/** 선의 틀린 값. 받은 그대로인 값은 검사하지 않는다. */
+function lineIssues(line: LineFormValues, received: JournalStock | null) {
+  const kept = JSON.stringify(received?.chart_lines ?? []);
+  const check = (field: 'price' | 'time', value: string, path: (string | number)[]) => {
+    if (value && kept.includes(`"${field}":${JSON.stringify(value)}`)) return [];
+    const [issue] = lineInputs[field].safeParse(value).error?.issues ?? [];
+    return issue ? [{ path: [...path, field], message: issue.message }] : [];
+  };
+  if (line.type === 'horizontal') return check('price', line.price, []);
+  const issues = line.points.flatMap(({ time, price }, index) => [
+    ...check('time', time, ['points', index]),
+    ...check('price', price, ['points', index]),
+  ]);
+  const [start, end] = line.points;
+  if (toSeconds(start.time) === toSeconds(end.time)) {
+    issues.push({ path: ['points', 1, 'time'], message: '시작점과 다른 시각을 입력해 주세요.' });
+  }
+  return issues;
+}
+
 const stockFormSchema = z
   .object({
     /** 수정할 때 받은 값. 화면에 보이지 않고, 새로 넣은 종목은 null이다. */
@@ -186,7 +223,7 @@ const stockFormSchema = z
     plan_followed: z.boolean().nullable(),
     mistake_type_codes: z.array(z.string()),
     chart_interval: chartIntervalSchema.nullable(),
-    chart_lines: z.array(chartLineSchema),
+    chart_lines: z.array(lineFormSchema),
     /** 봉과 선을 바꿀 수 있는지. 서버가 정한 값이며 보내지 않는다. */
     chart_editable: z.boolean(),
   })
@@ -198,6 +235,13 @@ const stockFormSchema = z
       const [issue] = typedInputs[field].safeParse(stock[field]).error?.issues ?? [];
       if (issue) context.addIssue({ code: 'custom', path: [field], message: issue.message });
     }
+    // 1년이 지난 종목의 선은 고칠 수 없다.
+    if (!stock.chart_editable) return;
+    stock.chart_lines.forEach((line, index) => {
+      for (const { path, message } of lineIssues(line, stock.received)) {
+        context.addIssue({ code: 'custom', path: ['chart_lines', index, ...path], message });
+      }
+    });
   });
 export type StockFormValues = z.infer<typeof stockFormSchema>;
 
@@ -306,6 +350,40 @@ const toNumber = (text: string) => toPlainNumber(text) || null;
 export const isSameCode = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
+const toPointBody = ({ time, price }: z.infer<typeof pointFormSchema>) => ({
+  time: isDateTime(time) ? toOffsetTime(time) : time,
+  price: toPlainNumber(price),
+});
+/** 선을 보낼 값으로 바꾼다. 고치지 않은 값은 받은 글자 그대로다. */
+const toLineBody = (line: LineFormValues) =>
+  line.type === 'horizontal'
+    ? { ...line, price: toPlainNumber(line.price) }
+    : { ...line, points: line.points.map(toPointBody) };
+
+/** 차트에 그릴 선. 덜 넣었거나 틀린 선은 뺀다. */
+export function drawableLines(
+  stock: Pick<StockFormValues, 'received' | 'chart_lines' | 'chart_editable'>,
+): ChartLine[] {
+  return stock.chart_lines.flatMap((line) => {
+    if (stock.chart_editable && lineIssues(line, stock.received).length > 0) return [];
+    return chartLineSchema.safeParse(toLineBody(line)).data ?? [];
+  });
+}
+
+/** 입력란에 보이는 값이 같은 선들인지. 쉼표나 소수 끝의 0만 다른 것은 같다. */
+export function isSameLines(a: LineFormValues[], b: LineFormValues[]) {
+  const price = (text: string) => toNumberInput(toPlainNumber(text));
+  const look = (lines: LineFormValues[]) =>
+    JSON.stringify(
+      lines.map((line) =>
+        line.type === 'horizontal'
+          ? price(line.price)
+          : line.points.map((point) => [toTimeInput(point.time), price(point.price)]),
+      ),
+    );
+  return look(a) === look(b);
+}
+
 function toStockBody(stock: StockFormValues) {
   const kept = untouched(stock);
   const boughtAt = kept.bought_at ?? toOffsetTime(stock.bought_at);
@@ -323,7 +401,7 @@ function toStockBody(stock: StockFormValues) {
     plan_followed: stock.plan_followed,
     mistake_type_codes: stock.mistake_type_codes,
     chart_interval: stock.chart_interval,
-    chart_lines: stock.chart_lines,
+    chart_lines: stock.chart_lines.map(toLineBody),
     ...kept,
   };
 }
@@ -358,16 +436,39 @@ const ERROR_FIELDS = [
   'stock_code' as const,
   'chart_editable' as const,
   'chart_interval' as const,
-  ...STOCK_FIELDS.filter((field) => field !== 'stock_code'),
+  'chart_lines' as const,
 ];
+const OTHER_FIELDS = STOCK_FIELDS.filter((field) => field !== 'stock_code');
 
-/** 폼에 있는 모든 입력란의 이름을 화면에 놓인 순서로. 서버가 보내는 오류의 위치와 같다. */
-export const journalFieldNames = (stockCount: number) => [
+/** 선 하나에서 오류가 날 수 있는 곳. 종류에 맞지 않는 값의 오류도 받는다. */
+export const LINE_FIELDS = [
+  'points.0.time',
+  'points.0.price',
+  'points.1.time',
+  'points.1.price',
+  'price',
+  'points',
+  'type',
+] as const;
+export type LineField = (typeof LINE_FIELDS)[number];
+
+/**
+ * 폼에 있는 모든 입력란의 이름을 화면에 놓인 순서로. 서버가 보내는 오류의 위치와 같다.
+ * `lineCounts`는 종목마다 선의 수다.
+ */
+export const journalFieldNames = (lineCounts: number[]) => [
   'title' as const,
   'content' as const,
-  ...Array.from({ length: stockCount }, (_, index) =>
-    ERROR_FIELDS.map((field) => `stocks.${index}.${field}` as const),
-  ).flat(),
+  ...lineCounts.flatMap((lineCount, index) => {
+    const at = `stocks.${index}` as const;
+    return [
+      ...ERROR_FIELDS.map((field) => `${at}.${field}` as const),
+      ...Array.from({ length: lineCount }, (_, line) =>
+        LINE_FIELDS.map((field) => `${at}.chart_lines.${line}.${field}` as const),
+      ).flat(),
+      ...OTHER_FIELDS.map((field) => `${at}.${field}` as const),
+    ];
+  }),
 ];
 export type JournalFieldName = ReturnType<typeof journalFieldNames>[number];
 

@@ -16,6 +16,7 @@ import { ErrorMessage } from './ErrorMessage';
 import { NumberField } from './NumberField';
 import { useChartStock } from './useChartStock';
 import { useFieldError } from './useFieldError';
+import { useLines } from './useLines';
 import type { StockHandle } from './useStockSections';
 
 interface StockFieldsProps {
@@ -34,7 +35,9 @@ interface StockFieldsProps {
 export function StockFields(props: StockFieldsProps) {
   const { index, stockCount, onRemove, form, saved, onExpire, ref } = props;
   const { control } = form;
-  const { stock, stockName, leave, leaveTimes, codeDialog } = useChartStock({ index, form, saved });
+  const lines = useLines(index, form);
+  const shown = useChartStock({ index, form, saved, onReplace: lines.forget });
+  const { stock, stockName, leave, leaveTimes, codeDialog } = shown;
   useImperativeHandle(ref, () => ({ leave }));
   return (
     <>
@@ -45,7 +48,7 @@ export function StockFields(props: StockFieldsProps) {
         sx={{ pt: 2.5, pb: 3.5, borderTop: 1, borderColor: 'text.primary' }}
       >
         <StockHeader {...{ index, stockCount, onRemove, control, stockName }} onLeave={leave} />
-        <ChartEditor {...{ index, form, stock, saved, onExpire }} />
+        <ChartEditor {...{ index, form, stock, lines, saved, onExpire }} />
         <Part title="거래 정보" onBlur={leaveTimes}>
           <TradeFields index={index} control={control} />
         </Part>

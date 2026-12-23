@@ -1,12 +1,28 @@
-import { expect, type Page, test } from '@playwright/test';
-import { page as candlePage } from './candles';
+import { expect, test } from '@playwright/test';
+import {
+  canvas,
+  chart,
+  code,
+  DAILY,
+  DETAIL,
+  enterCode,
+  give,
+  interval,
+  LINES,
+  locked,
+  market,
+  NONE,
+  open1,
+  openEdit,
+  other,
+  picked,
+} from './chartForm';
 import {
   add,
   dialog,
   field,
   fillStock,
   hold,
-  LIST,
   mock,
   open,
   overall,
@@ -21,98 +37,6 @@ import {
 } from './journalForm';
 
 test.use({ timezoneId: 'Asia/Seoul' });
-
-const DETAIL = `${LIST}/7`;
-const EDIT = `${DETAIL}/edit`;
-const DAILY = '일봉';
-
-// 만든 값이며 실제 거래가 아니다.
-const LINES = [
-  { type: 'horizontal', price: '10000.0' },
-  {
-    type: 'trend',
-    points: [
-      { time: '2026-01-05T00:00:00Z', price: '9900.5000' },
-      { time: '2026-01-07T09:00:00+09:00', price: '10100' },
-    ],
-  },
-];
-const base = {
-  stock_name: '예시종목 가',
-  content: null,
-  bought_at: '2026-01-05T09:10:00+09:00',
-  sold_at: '2026-01-07T10:00:00+09:00',
-  buy_quantity: '10',
-  buy_price: null,
-  sell_price: null,
-  realized_pnl: null,
-  holding_days: 2,
-  plan_followed: null,
-  mistake_type_codes: [],
-  chart_interval: '1h',
-  chart_lines: LINES,
-  chart_editable: true,
-};
-const open1 = { ...base, stock_code: 'EX0001' };
-const locked = { ...open1, chart_editable: false };
-const other = {
-  ...base,
-  stock_code: 'EX0002',
-  stock_name: null,
-  chart_interval: null,
-  chart_lines: [],
-};
-
-const give =
-  (...stocks: Record<string, unknown>[]): Respond =>
-  (route) =>
-    route.fulfill({
-      json: {
-        journal_id: '7',
-        title: '예시 일지',
-        currency_code: 'KRW',
-        content: null,
-        total_realized_pnl: null,
-        stocks,
-        created_by: 'sample-user',
-        created_at: '2026-01-07T20:00:00+09:00',
-        updated_by: null,
-        updated_at: null,
-      },
-    });
-
-/** 이름이 있는 봉을 돌려주고, 보낸 조회를 모은다. */
-function market() {
-  const asked: URLSearchParams[] = [];
-  const answer: Respond = (route) => {
-    const url = route.request().url();
-    const query = new URL(url).searchParams;
-    asked.push(query);
-    return route.fulfill({
-      json: { ...candlePage(url), stock_name: `이름 ${query.get('stock_code')}` },
-    });
-  };
-  return { asked, answer };
-}
-
-const openEdit = async (page: Page) => {
-  await page.goto(EDIT);
-  await expect(title(page)).toHaveValue('예시 일지');
-};
-const chart = (page: Page, n: number) => stock(page, n).getByRole('group', { name: '차트' });
-const canvas = (page: Page, n: number) => chart(page, n).getByRole('img', { name: / 차트\. / });
-const interval = (page: Page, n: number, name: string) =>
-  chart(page, n).getByRole('button', { name, exact: true });
-const code = (page: Page, n: number) => field(page, n, '종목코드');
-const enterCode = async (page: Page, n: number, value: string) => {
-  await code(page, n).fill(value);
-  await code(page, n).press('Tab');
-};
-const picked = ({ chart_interval, chart_lines }: Record<string, unknown> = {}) => ({
-  chart_interval,
-  chart_lines,
-});
-const NONE = { chart_interval: null, chart_lines: [] };
 
 test('차트는 제목 줄 바로 아래에 전체 폭으로 있고 넣은 종목의 이름을 보인다', async ({ page }) => {
   const { asked, answer } = market();

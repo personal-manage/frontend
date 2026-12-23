@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { UseMutationResult } from '@tanstack/react-query';
 import { type SubmitEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { type FieldErrors, useForm } from 'react-hook-form';
+import { type FieldError, type FieldErrors, useForm } from 'react-hook-form';
 import { useBeforeUnload, useBlocker } from 'react-router';
 import { z } from 'zod';
 import { rejectedResponse } from '@/shared/api/http';
@@ -13,6 +13,7 @@ import {
   type JournalStock,
   journalFieldNames,
   journalFormSchema,
+  MAX_LINES,
   rejectionSchema,
 } from '../schema';
 
@@ -63,8 +64,8 @@ export function useJournalForm({ defaultValues, save, onSaved, edit }: JournalFo
 
   const onError = (error: Error) => {
     busyRef.current = false;
-    const stockCount = form.getValues('stocks').length;
-    const { fields, failure: reason } = readFailure(error, stockCount, Boolean(edit));
+    const lineCounts = form.getValues('stocks').map((stock) => stock.chart_lines.length);
+    const { fields, failure: reason } = readFailure(error, lineCounts, Boolean(edit));
     // 입력란이 다시 열리고 오류가 그려진 뒤에 초점을 옮긴다.
     flushSync(() => {
       setSaving(false);
@@ -72,7 +73,7 @@ export function useJournalForm({ defaultValues, save, onSaved, edit }: JournalFo
       for (const [name, message] of fields) form.setError(name, { type: 'server', message });
     });
     if (reason) alertRef.current?.focus();
-    else if (fields[0]) form.setFocus(fields[0][0]);
+    else if (fields[0]) form.setFocus(focusName(fields[0][0]));
   };
   const submit = (values: JournalFormValues) => {
     // 버튼은 다시 그린 뒤에야 막히므로, 이어서 누른 것을 여기서 거른다.
@@ -87,7 +88,7 @@ export function useJournalForm({ defaultValues, save, onSaved, edit }: JournalFo
   const focusFirstError = (errors: FieldErrors<JournalFormValues>) => {
     setFailure(undefined);
     const [first] = invalidFields({ errors }, form.getValues('stocks').length);
-    if (first) form.setFocus(first);
+    if (first) form.setFocus(focusName(first));
   };
   const onSubmit = (event: SubmitEvent) => void form.handleSubmit(submit, focusFirstError)(event);
 
@@ -130,9 +131,21 @@ export const invalidFields = (
   stockCount: number,
 ) => {
   const find = (name: string) =>
-    name.split('.').reduce<unknown>((node, key) => (node as Record<string, unknown>)?.[key], errors);
-  return journalFieldNames(stockCount).filter(find);
+    name
+      .split('.')
+      .reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], errors);
+  const lineCounts = Array.from({ length: stockCount }, (_, index) =>
+    find(`stocks.${index}.chart_lines`) ? MAX_LINES : 0,
+  );
+  // 선의 안쪽에만 오류가 있으면 바깥의 이름에는 문구가 없다.
+  return journalFieldNames(lineCounts).filter(
+    (name) => (find(name) as FieldError | undefined)?.message !== undefined,
+  );
 };
+
+/** 선은 `chart_lines` 하나로 등록되어 있고, 그 초점이 목록을 펴고 틀린 입력란으로 간다. */
+const focusName = (name: JournalFieldName) =>
+  name.replace(/(\.chart_lines)\..*/, '$1') as JournalFieldName;
 
 /** 덜 넣은 일시는 입력 부품이 알리지 않는다. 값이 비어 있으면 입력란의 글자를 검사한다. */
 function withTypedTimes(values: JournalFormValues, form: HTMLFormElement | null) {
@@ -149,7 +162,7 @@ function withTypedTimes(values: JournalFormValues, form: HTMLFormElement | null)
 }
 
 /** 저장 오류를 입력란에 보일 것과 폼 위에 알릴 것으로 나눈다. */
-function readFailure(error: Error, stockCount: number, editing: boolean) {
+function readFailure(error: Error, lineCounts: number[], editing: boolean) {
   const response = rejectedResponse(error);
   if (!response) return { fields: [], failure: { kind: 'unsure' } as const };
   if (editing && response.status === 409) {
@@ -160,7 +173,7 @@ function readFailure(error: Error, stockCount: number, editing: boolean) {
   }
 
   const sent = response.status === 400 ? rejectionSchema.parse(response.data).fields : {};
-  const names = journalFieldNames(stockCount);
+  const names = journalFieldNames(lineCounts);
   const fields = names.flatMap((name): [JournalFieldName, string][] =>
     sent[name] === undefined ? [] : [[name, sent[name]]],
   );
