@@ -323,10 +323,12 @@ export const theme = createTheme(
             '&.MuiAlert-colorError': {
               color: palette.error.main,
               backgroundColor: palette.errorSoft,
+              '& .MuiAlertTitle-root': { color: palette.error.main },
             },
             '&.MuiAlert-colorWarning': {
               color: palette.warning.main,
               backgroundColor: palette.warningSoft,
+              '& .MuiAlertTitle-root': { color: palette.warning.main },
             },
             '& .MuiAlert-icon': {
               marginRight: 10,
@@ -345,11 +347,7 @@ export const theme = createTheme(
       },
       MuiAlertTitle: {
         styleOverrides: {
-          root: ({ theme: { typography, palette }, ownerState }) => ({
-            ...typography.h3,
-            margin: 0,
-            color: ownerState.severity === 'warning' ? palette.warning.main : palette.error.main,
-          }),
+          root: ({ theme: { typography } }) => ({ ...typography.h3, margin: 0 }),
         },
       },
       MuiDialog: { styleOverrides: { paper: { width: 400 } } },

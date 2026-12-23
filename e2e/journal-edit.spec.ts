@@ -238,6 +238,10 @@ test('먼저 바뀐 일지는 덮어쓰지 않고 입력을 남긴다', async ({
   const alert = page.getByRole('alert');
   await expect(alert).toBeFocused();
   await expect(alert).toContainText('이 일지가 그 사이 바뀌었습니다');
+  await expect(alert.getByText('이 일지가 그 사이 바뀌었습니다')).toHaveCSS(
+    'color',
+    'rgb(111, 86, 0)',
+  );
   await expect(alert).not.toContainText('서버 원문');
   await expect(alert.getByRole('link', { name: '새 탭에서 최신 내용 열기' })).toHaveAttribute(
     'href',
@@ -263,6 +267,8 @@ test('먼저 바뀐 일지는 덮어쓰지 않고 입력을 남긴다', async ({
   await load.click();
   await dialog(page).getByRole('button', { name: '불러오기' }).click();
   await expect(alert).toContainText('최신 내용을 불러오지 못했습니다');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(alert).toBeFocused();
   await expectKept();
 
   server.detail = give(latest);
@@ -360,6 +366,7 @@ test('종목명과 사용 안 함 유형은 받은 종목코드일 때만 유지
   await expect(stock(page, 1)).toContainText('사용하지 않는 유형입니다.');
   await old(1).click();
   await expect(old(1)).toHaveCount(0);
+  await expect(stock(page, 1).getByRole('group', { name: '실수유형' })).toBeFocused();
   server.save = accept;
   await save(page).click();
   await expect(page).toHaveURL(DETAIL);

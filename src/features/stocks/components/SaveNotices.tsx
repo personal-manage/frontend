@@ -4,7 +4,8 @@ import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import MuiLink from '@mui/material/Link';
-import { type ReactNode, type Ref, useState } from 'react';
+import { type ReactNode, type Ref, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import { ConfirmDialog } from './ConfirmDialog';
 import type { JournalFormOptions, SaveFailure } from './useJournalForm';
@@ -93,16 +94,21 @@ function UnsureHelp({ edit }: { edit: EditOptions }) {
 function ChangedHelp({ edit }: { edit: NonNullable<EditOptions> }) {
   const [asking, setAsking] = useState(false);
   const [status, setStatus] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const textRef = useRef<HTMLDivElement>(null);
   // 성공하면 폼이 새로 그려져 이 알림도 사라진다.
   const load = () => {
-    setAsking(false);
-    setStatus('loading');
+    flushSync(() => {
+      setAsking(false);
+      setStatus('loading');
+    });
+    // 불러오는 동안 버튼을 누를 수 없어 초점을 잃으므로 알림으로 옮긴다.
+    textRef.current?.closest<HTMLElement>('[role="alert"]')?.focus();
     edit.loadLatest().catch(() => setStatus('failed'));
   };
 
   return (
     <>
-      <div>
+      <div ref={textRef}>
         다른 곳에서 고쳤거나, 앞서 누른 저장이 늦게 반영되었을 수 있습니다. 저장하지 않았고 입력한
         내용은 그대로 있습니다.
       </div>
