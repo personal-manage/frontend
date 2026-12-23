@@ -5,15 +5,18 @@ import type { ReactNode } from 'react';
 const column = { width: '100%', maxWidth: 1160, mx: 'auto', px: { xs: 2, md: 4, lg: 5 } };
 const bar = { position: 'sticky', zIndex: 3, height: { xs: 52, md: 60 }, bgcolor: 'background.paper' };
 
-interface PageProps {
-  title: string;
+type PageProps = {
   /** 화면 아래에 고정하는 줄. 본문이 그 위에서 끝나 값을 가리지 않는다. */
   footer?: ReactNode;
   children?: ReactNode;
-}
+} & (
+  | { title: string; back?: never }
+  /** 위 줄에 제목 대신 두는, 뒤로 가는 링크. 제목은 본문에 `h1`으로 쓴다. */
+  | { title?: never; back: ReactNode }
+);
 
 /** 화면 제목이 있는 위 줄과 본문. 모든 화면이 같은 폭과 여백을 쓴다. */
-export function Page({ title, footer, children }: PageProps) {
+export function Page({ title, back, footer, children }: PageProps) {
   return (
     <Box
       sx={{
@@ -35,7 +38,7 @@ export function Page({ title, footer, children }: PageProps) {
           borderColor: 'divider',
         }}
       >
-        <Typography variant="h1">{title}</Typography>
+        {back ?? <Typography variant="h1">{title}</Typography>}
       </Box>
       <Box sx={{ ...column, pt: { xs: 2, md: 0.5 }, pb: footer ? 3 : 9 }}>{children}</Box>
       {footer && (

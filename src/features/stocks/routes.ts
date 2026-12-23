@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { queryClient } from '@/shared/api/queryClient';
-import { journalListQuery } from './api';
+import { journalListQuery, journalQuery } from './api';
+import { JournalDetailPage } from './JournalDetailPage';
 import { JournalListPage } from './JournalListPage';
 import { readJournalSearch } from './schema';
 
@@ -13,5 +14,13 @@ export const stocksRoutes: RouteObject[] = [
       return null;
     },
     Component: JournalListPage,
+  },
+  {
+    path: 'stocks/journals/:journalId',
+    loader: async ({ params: { journalId = '' } }) => {
+      await queryClient.query({ ...journalQuery(journalId), staleTime: 'static' });
+      return null;
+    },
+    Component: JournalDetailPage,
   },
 ];

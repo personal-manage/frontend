@@ -9,6 +9,7 @@ import type {} from '@mui/x-date-pickers/themeAugmentation';
 interface CustomColors {
   primaryActive: string;
   primarySoft: string;
+  surfaceMuted: string;
   lineNav: string;
   lineStrong: string;
   gain: string;
@@ -61,6 +62,7 @@ export const theme = createTheme(
       },
       primaryActive: '#053b38',
       primarySoft: '#e3f0ee',
+      surfaceMuted: '#f5f7f6',
       lineNav: '#b9c3c1',
       lineStrong: '#808b89',
       gain: '#c81e34',
@@ -191,6 +193,9 @@ export const theme = createTheme(
         styleOverrides: {
           root: ({ theme: { palette } }) => ({ height: 2, backgroundColor: palette.primarySoft }),
         },
+      },
+      MuiLink: {
+        styleOverrides: { root: { textDecorationColor: 'currentcolor', textUnderlineOffset: 3 } },
       },
       // 이름을 테두리에 걸치지 않고 입력란 위에 둔다.
       MuiInputLabel: {
