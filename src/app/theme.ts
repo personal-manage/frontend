@@ -332,6 +332,10 @@ export const theme = createTheme(
               backgroundColor: palette.warningSoft,
               '& .MuiAlertTitle-root': { color: palette.warning.main },
             },
+            '&.MuiAlert-colorInfo': {
+              color: palette.text.secondary,
+              backgroundColor: palette.surfaceMuted,
+            },
             '& .MuiAlert-icon': {
               marginRight: 10,
               padding: '2px 0 0',
