@@ -33,15 +33,15 @@ export function useLineDrawing({ index, form, stock, lines }: LineDrawingOptions
   const { submitCount } = useFormState({ control });
   const interval = chartInterval(stock);
   const { stock_code: code } = stock;
-  const { state, round, change } = useDrawing(code, `${interval},${submitCount}`);
+  const isFull = lines.lines.length >= MAX_LINES;
+  const { state, round, change } = useDrawing(code, `${interval},${submitCount}`, isFull);
 
   // 차트에 없는 선이 있으면 차트의 순서와 폼의 순서가 다르다.
   const orders = drawableOrders({ received, chart_lines: lines.lines, chart_editable: true });
   const at = state.selected === null ? -1 : lines.ids.indexOf(state.selected);
   const selected = orders.includes(at) ? orders.indexOf(at) : null;
-  const isFull = lines.lines.length >= MAX_LINES;
-  const tool = isFull ? 'select' : state.tool;
-  const drawing: LineDrawing = { tool, start: state.start, selected, round };
+  const { tool, start } = state;
+  const drawing: LineDrawing = { tool, start, selected, round };
   // 차트를 눌러 벗어난 입력란에서 종목코드가 바뀌었으면, 보이는 것은 앞 종목의 차트다.
   const isStale = () => !isSameCode(getValues(`stocks.${index}.stock_code`), code);
   const draw = (line: ChartLine) => change({ ...IDLE, selected: lines.add(line, interval) });
@@ -59,8 +59,8 @@ export function useLineDrawing({ index, form, stock, lines }: LineDrawingOptions
       const pressed = order === null ? undefined : orders[order];
       if (tool === 'select') change({ selected: lines.ids[pressed ?? -1] ?? null });
       else if (tool === 'horizontal') draw({ type: tool, price: point.price });
-      else if (!state.start) change({ start: point });
-      else if (!isSameTime(state.start, point)) draw({ type: tool, points: [state.start, point] });
+      else if (!start) change({ start: point });
+      else if (!isSameTime(start, point)) draw({ type: tool, points: [start, point] });
     },
     onMove: (order: number, line: ChartLine) => {
       const moved = orders[order];
@@ -84,8 +84,11 @@ interface Drawing {
 }
 const IDLE = { tool: 'select', start: null } as const;
 
-/** 봉이나 종목이 바뀌거나 저장을 누르면 그리던 것을 버린다. 고른 선은 종목이 바뀔 때만 푼다. */
-function useDrawing(code: string, step: string) {
+/**
+ * 봉이나 종목이 바뀌거나, 저장을 누르거나, 선을 더 넣을 수 없으면 그리던 것을 버린다.
+ * 고른 선은 종목이 바뀔 때만 푼다.
+ */
+function useDrawing(code: string, step: string, isFull: boolean) {
   const round = `${code},${step}`;
   const [state, setState] = useState<Drawing & { code: string; round: string }>({
     ...IDLE,
@@ -93,7 +96,7 @@ function useDrawing(code: string, step: string) {
     code,
     round,
   });
-  if (state.round !== round) {
+  if (state.round !== round || (isFull && state.tool !== 'select')) {
     setState({ ...IDLE, selected: state.code === code ? state.selected : null, code, round });
   }
   const change = (next: Partial<Drawing>) => setState((now) => ({ ...now, ...next }));
