@@ -18,6 +18,9 @@ const full = (over: Record<string, unknown> = {}) => ({
   holding_days: 3,
   plan_followed: true,
   mistake_type_codes: [],
+  chart_interval: null,
+  chart_lines: [],
+  chart_editable: true,
   ...over,
 });
 const empty = (over: Record<string, unknown> = {}) =>

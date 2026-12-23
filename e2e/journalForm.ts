@@ -22,7 +22,12 @@ const saved = (body: Body) => ({
   ...body,
   journal_id: '7',
   total_realized_pnl: null,
-  stocks: body.stocks.map((stock) => ({ ...stock, stock_name: null, holding_days: null })),
+  stocks: body.stocks.map((stock) => ({
+    ...stock,
+    stock_name: null,
+    holding_days: null,
+    chart_editable: true,
+  })),
   created_by: 'sample-user',
   created_at: '2026-01-10T12:00:31.123456+09:00',
   updated_by: null,
