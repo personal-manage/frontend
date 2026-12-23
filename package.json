@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint --deny-warnings src e2e playwright.config.ts && node scripts/check-suppressions.mjs",
+    "lint": "oxlint --deny-warnings src e2e scripts vite.config.ts playwright.config.ts && node scripts/check-suppressions.mjs",
     "prepare": "[ ! -e .git ] || ! command -v git >/dev/null || git config --local core.hooksPath .githooks"
   },
   "dependencies": {
