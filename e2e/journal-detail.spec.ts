@@ -68,13 +68,14 @@ async function mock(
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-/** 이름과 값을 `이름: 값`으로 읽는다. */
-const facts = (scope: Locator) =>
-  scope
-    .locator('dl > div')
-    .evaluateAll((rows) =>
-      rows.map((row) => [...row.children].map((cell) => cell.textContent).join(': ')),
-    );
+/** 화면이 그려지기를 기다려 이름과 값을 `이름: 값`으로 읽는다. */
+async function facts(scope: Locator) {
+  const items = scope.locator('dl > div');
+  await items.first().waitFor();
+  return items.evaluateAll((rows) =>
+    rows.map((row) => [...row.children].map((cell) => cell.textContent).join(': ')),
+  );
+}
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
