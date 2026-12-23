@@ -12,15 +12,7 @@ import { z } from 'zod';
 import { toDate, toDateString } from '@/shared/lib/date';
 import { EMPTY_FILTER, type JournalFilter, journalFilterSchema } from '../schema';
 import { ErrorMessage } from './ErrorMessage';
-
-// 화면에는 보이지 않고 이름으로만 읽힌다.
-const visuallyHidden = {
-  position: 'absolute',
-  width: '1px',
-  height: '1px',
-  overflow: 'hidden',
-  clipPath: 'inset(50%)',
-};
+import { visuallyHidden } from './visuallyHidden';
 
 interface JournalFilterFormProps {
   /** 주소에 있는 조건. 뒤로 가기로 바뀌면 입력란도 따라 바뀐다. */

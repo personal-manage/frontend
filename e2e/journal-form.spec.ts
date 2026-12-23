@@ -54,6 +54,8 @@ test('종목 하나를 저장하면 상세가 나오고 뒤로 가면 목록이�
           realized_pnl: null,
           plan_followed: null,
           mistake_type_codes: [],
+          chart_interval: null,
+          chart_lines: [],
         },
       ],
     },
@@ -109,6 +111,8 @@ test('종목 셋의 모든 값을 순서대로 보내고 글을 바꾸지 않는
     realized_pnl: '-20000',
     plan_followed: false,
     mistake_type_codes: ['A'],
+    chart_interval: null,
+    chart_lines: [],
   });
   expect(body?.stocks[2]).toMatchObject({
     content: null,

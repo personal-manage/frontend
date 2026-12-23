@@ -36,7 +36,12 @@ export function formatPnl(value: Decimal, currencyCode: string): string {
 
 /** 매수가와 매도가처럼 부호가 없는 금액. 예: `10,000원`, `1.5 USD` */
 export function formatPrice(value: Decimal, currencyCode: string): string {
-  return amount.format(value) + unit(currencyCode);
+  return formatAmount(value) + unit(currencyCode);
+}
+
+/** 차트의 축처럼 단위를 적지 않는 금액. 예: `10,000` */
+export function formatAmount(value: Decimal): string {
+  return amount.format(value);
 }
 
 /** 주식 수량. 예: `1,234주` */

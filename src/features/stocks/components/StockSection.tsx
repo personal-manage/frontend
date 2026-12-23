@@ -10,6 +10,7 @@ import { railColumns, sevenColumns } from './columns';
 import { MarkdownView } from './MarkdownView';
 import { Missing, Pnl } from './Pnl';
 import { Facts } from './Section';
+import { StockChart } from './StockChart';
 
 export function StockSection({
   id,
@@ -47,6 +48,7 @@ export function StockSection({
           </Box>
         )}
       </Typography>
+      <StockChart stock={stock} />
       <Part title="거래 정보">
         <TradeFacts stock={stock} currency={currency} />
       </Part>

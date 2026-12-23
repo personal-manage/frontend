@@ -1,6 +1,12 @@
 import dayjs from 'dayjs';
 import { z } from 'zod';
-import { toDateTime, toDateTimeString, toOffsetTime } from '@/shared/lib/date';
+import {
+  startOfKoreanDay,
+  toDateTime,
+  toDateTimeString,
+  toOffsetTime,
+  toSeconds,
+} from '@/shared/lib/date';
 import { decimalSchema, toNumberInput, toPlainNumber } from '@/shared/lib/money';
 
 const timeSchema = z.iso.datetime({ offset: true });
@@ -21,6 +27,16 @@ export const journalListSchema = z.object({
   total_count: z.int(),
 });
 
+const chartIntervalSchema = z.enum(['5m', '15m', '1h', '4h', '1d']);
+export type ChartInterval = z.infer<typeof chartIntervalSchema>;
+
+const linePointSchema = z.object({ time: timeSchema, price: decimalSchema });
+const chartLineSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('horizontal'), price: decimalSchema }),
+  z.object({ type: z.literal('trend'), points: z.tuple([linePointSchema, linePointSchema]) }),
+]);
+export type ChartLine = z.infer<typeof chartLineSchema>;
+
 const journalStockSchema = z.object({
   stock_code: z.string(),
   stock_name: z.string().nullable(),
@@ -34,8 +50,45 @@ const journalStockSchema = z.object({
   holding_days: z.int().nullable(),
   plan_followed: z.boolean().nullable(),
   mistake_type_codes: z.array(z.string()),
+  chart_interval: chartIntervalSchema.nullable(),
+  chart_lines: z.array(chartLineSchema),
+  chart_editable: z.boolean(),
 });
 export type JournalStock = z.infer<typeof journalStockSchema>;
+
+/** 차트에 보일 봉. 고르지 않았으면 당일 매매는 5분, 그 밖과 보유 중은 일봉이다. */
+export function chartInterval(stock: JournalStock): ChartInterval {
+  const { chart_interval: chosen, bought_at: bought, sold_at: sold } = stock;
+  if (chosen) return chosen;
+  const day = (time: string) => startOfKoreanDay(toSeconds(time));
+  return sold && day(bought) === day(sold) ? '5m' : '1d';
+}
+
+const edgeSchema = z.enum(['more', 'gap', 'end']);
+
+/** 봉 조회의 응답. 봉의 시각은 초로 바꾼다. 순서가 틀린 봉은 차트가 그리다 멈추므로 거부한다. */
+export const candlesSchema = (interval: ChartInterval) =>
+  z.object({
+    candles: z
+      .array(
+        z.object({
+          time: (interval === '1d' ? z.iso.date() : timeSchema).transform(toSeconds),
+          open: z.number(),
+          high: z.number(),
+          low: z.number(),
+          close: z.number(),
+        }),
+      )
+      .refine((candles) =>
+        candles.every(({ time }, index) => time > (candles[index - 1]?.time ?? -Infinity)),
+      ),
+    before_edge: edgeSchema,
+    after_edge: edgeSchema,
+    source: z.string().nullable(),
+    as_of: timeSchema.nullable(),
+  });
+export type CandlePage = z.infer<ReturnType<typeof candlesSchema>>;
+export type Candle = CandlePage['candles'][number];
 
 // 목록에서 왔으면 그때의 조회 조건이 있다.
 const listStateSchema = z.object({ listSearch: z.string() }).catch({ listSearch: '' });
@@ -218,8 +271,14 @@ function untouched(stock: StockFormValues): Partial<JournalStock> {
 const toWriting = (text: string) => (text.trim() ? text : null);
 const toNumber = (text: string) => toPlainNumber(text) || null;
 
-function toStockBody(stock: StockFormValues) {
+/** 같은 종목의 코드인지. 대소문자와 앞뒤 공백은 가리지 않는다. */
+export const isSameCode = (a: string, b: string) =>
+  a.trim().toLowerCase() === b.trim().toLowerCase();
+
+function toStockBody(stock: StockFormValues, saved: JournalStock[] = []) {
   const kept = untouched(stock);
+  // 폼에서 고칠 수 없는 값이다. 뺐다가 다시 넣은 종목에도 되살아나게 종목코드로 찾는다.
+  const chart = saved.find((other) => isSameCode(other.stock_code, stock.stock_code));
   const boughtAt = kept.bought_at ?? toOffsetTime(stock.bought_at);
   const soldAt = stock.sold_at ? toOffsetTime(stock.sold_at) : null;
   return {
@@ -234,6 +293,8 @@ function toStockBody(stock: StockFormValues) {
     realized_pnl: toNumber(stock.realized_pnl),
     plan_followed: stock.plan_followed,
     mistake_type_codes: stock.mistake_type_codes,
+    chart_interval: chart?.chart_interval ?? null,
+    chart_lines: chart?.chart_lines ?? [],
     ...kept,
   };
 }
@@ -245,7 +306,7 @@ export function toJournalBody({ title, content, stocks }: JournalFormValues, rec
     title,
     currency_code: 'KRW',
     content: same ? received.content : toWriting(content),
-    stocks: stocks.map(toStockBody),
+    stocks: stocks.map((stock) => toStockBody(stock, received?.stocks)),
   };
 }
 

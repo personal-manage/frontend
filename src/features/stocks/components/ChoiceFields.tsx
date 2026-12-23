@@ -82,9 +82,9 @@ function useMistakeTypes({ index, control }: ChoiceFieldProps) {
     onChange([...kept, ...picked.filter((other) => !kept.includes(other))]);
   };
   // 사용하지 않는 유형은 이미 고른 종목에서만 보이고, 뺐다가 다시 고를 수 있다.
-  const types = data?.filter(
-    ({ code, enabled }) => enabled || value.includes(code) || received.includes(code),
-  );
+  const types = data
+    ?.map((type) => ({ ...type, stays: type.enabled || received.includes(type.code) }))
+    .filter(({ code, stays }) => stays || value.includes(code));
   return { field, error: fieldState.error, types, toggle };
 }
 
@@ -106,12 +106,16 @@ export function MistakeTypesField(props: ChoiceFieldProps) {
     >
       <FormLabel component="legend">실수유형</FormLabel>
       <FormGroup row>
-        {types?.map(({ code, code_name: name, enabled }) => (
+        {types?.map(({ code, code_name: name, enabled, stays }) => (
           <FormControlLabel
             key={code}
             label={enabled ? name : `${name} (사용 안 함)`}
             checked={value.includes(code)}
-            onChange={(_, checked) => toggle(code, checked)}
+            onChange={(_, checked) => {
+              // 빼면 사라지는 체크 상자다. 초점을 잃지 않게 묶음으로 옮긴다.
+              if (!checked && !stays) groupRef.current?.focus();
+              toggle(code, checked);
+            }}
             control={<Checkbox />}
           />
         ))}

@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { candles } from './candles';
 
 export const LIST = '/stocks/journals';
 export const NEW = `${LIST}/new`;
@@ -22,7 +23,12 @@ const saved = (body: Body) => ({
   ...body,
   journal_id: '7',
   total_realized_pnl: null,
-  stocks: body.stocks.map((stock) => ({ ...stock, stock_name: null, holding_days: null })),
+  stocks: body.stocks.map((stock) => ({
+    ...stock,
+    stock_name: null,
+    holding_days: null,
+    chart_editable: true,
+  })),
   created_by: 'sample-user',
   created_at: '2026-01-10T12:00:31.123456+09:00',
   updated_by: null,
@@ -74,6 +80,7 @@ export async function mock(page: Page, over: Partial<Server> = {}): Promise<Serv
   await page.route('**/api/**', async (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname.startsWith('/api/common-codes/')) return server.types(route);
+    if (pathname === '/api/stocks/candles') return candles()(route);
     if (['POST', 'PUT'].includes(route.request().method())) {
       const body = route.request().postDataJSON() as Body;
       server.bodies.push(body);

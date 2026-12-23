@@ -14,6 +14,7 @@ interface CustomColors {
   warningSoft: string;
   lineNav: string;
   lineStrong: string;
+  chartGrid: string;
   gain: string;
   loss: string;
   flat: string;
@@ -76,6 +77,7 @@ export const theme = createTheme(
       warningSoft: '#fffae3',
       lineNav: '#b9c3c1',
       lineStrong: '#808b89',
+      chartGrid: '#f1f3f3',
       gain: '#c81e34',
       loss: '#1f4fd1',
       flat: '#5c5f62',
@@ -323,10 +325,12 @@ export const theme = createTheme(
             '&.MuiAlert-colorError': {
               color: palette.error.main,
               backgroundColor: palette.errorSoft,
+              '& .MuiAlertTitle-root': { color: palette.error.main },
             },
             '&.MuiAlert-colorWarning': {
               color: palette.warning.main,
               backgroundColor: palette.warningSoft,
+              '& .MuiAlertTitle-root': { color: palette.warning.main },
             },
             '& .MuiAlert-icon': {
               marginRight: 10,
@@ -345,11 +349,7 @@ export const theme = createTheme(
       },
       MuiAlertTitle: {
         styleOverrides: {
-          root: ({ theme: { typography, palette }, ownerState }) => ({
-            ...typography.h3,
-            margin: 0,
-            color: ownerState.severity === 'warning' ? palette.warning.main : palette.error.main,
-          }),
+          root: ({ theme: { typography } }) => ({ ...typography.h3, margin: 0 }),
         },
       },
       MuiDialog: { styleOverrides: { paper: { width: 400 } } },

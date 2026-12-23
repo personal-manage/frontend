@@ -39,6 +39,17 @@ const exact = {
   realized_pnl: '-0.0001',
   plan_followed: true,
   mistake_type_codes: ['OLD', 'A'],
+  chart_interval: '15m',
+  chart_lines: [
+    { type: 'horizontal', price: '1000.0' },
+    {
+      type: 'trend',
+      points: [
+        { time: '2026-01-06T04:00:00Z', price: '1010.5000' },
+        { time: '2026-01-05T09:00:00+09:00', price: '995' },
+      ],
+    },
+  ],
 };
 const bare = {
   stock_code: 'EX0002',
@@ -51,8 +62,17 @@ const bare = {
   realized_pnl: null,
   plan_followed: null,
   mistake_type_codes: [],
+  chart_interval: null,
+  chart_lines: [],
 };
-const plain = { ...bare, stock_code: 'EX0003', content: '셋째 글', realized_pnl: '0.0000' };
+const plain = {
+  ...bare,
+  stock_code: 'EX0003',
+  content: '셋째 글',
+  realized_pnl: '0.0000',
+  chart_interval: '1d',
+  chart_lines: [{ type: 'horizontal', price: '2000.0000' }],
+};
 const STOCKS = [exact, bare, plain];
 const names: Record<string, string> = { EX0001: '예시종목 가', EX0003: '예시종목 다' };
 
@@ -66,6 +86,8 @@ const journal = (over: Record<string, unknown> = {}) => ({
     ...one,
     stock_name: names[one.stock_code] ?? null,
     holding_days: null,
+    // 기간이 지난 종목은 저장된 봉과 선을 그대로 보내야 저장된다.
+    chart_editable: one !== exact,
   })),
   created_by: 'sample-user',
   created_at: '2026-01-08T21:40:00.123456+09:00',
@@ -158,6 +180,27 @@ test('종목을 고치고 빼고 더하면 고친 것만 바뀐다', async ({ pa
   ]);
 });
 
+test('봉과 선은 뺐다 다시 넣어도 종목코드로 되찾고 다른 코드에는 넣지 않는다', async ({ page }) => {
+  const server = await mock(page, { detail: give() });
+  await openEdit(page);
+  await removeButton(page, 1).click();
+  await dialog(page).getByRole('button', { name: '제거' }).click();
+  await expect(field(page, 1, '종목코드')).toHaveValue('EX0002');
+  await field(page, 2, '종목코드').fill('EX0008');
+  await add(page).click();
+  await fillStock(page, 3, ' ex0001 ');
+  await save(page).click();
+  await expect(page).toHaveURL(DETAIL);
+
+  const chart = ({ chart_interval, chart_lines }: Record<string, unknown>) => ({
+    chart_interval,
+    chart_lines,
+  });
+  const none = { chart_interval: null, chart_lines: [] };
+  expect(server.bodies[0]?.stocks.map(chart)).toEqual([none, none, chart(exact)]);
+  expect(server.bodies[0]?.stocks[2]).not.toHaveProperty('chart_editable');
+});
+
 test('고친 값만 검사하고 같은 분에 판 시각은 매수보다 빨라지지 않는다', async ({ page }) => {
   const server = await mock(page, { detail: give() });
   await openEdit(page);
@@ -238,6 +281,10 @@ test('먼저 바뀐 일지는 덮어쓰지 않고 입력을 남긴다', async ({
   const alert = page.getByRole('alert');
   await expect(alert).toBeFocused();
   await expect(alert).toContainText('이 일지가 그 사이 바뀌었습니다');
+  await expect(alert.getByText('이 일지가 그 사이 바뀌었습니다')).toHaveCSS(
+    'color',
+    'rgb(111, 86, 0)',
+  );
   await expect(alert).not.toContainText('서버 원문');
   await expect(alert.getByRole('link', { name: '새 탭에서 최신 내용 열기' })).toHaveAttribute(
     'href',
@@ -263,6 +310,8 @@ test('먼저 바뀐 일지는 덮어쓰지 않고 입력을 남긴다', async ({
   await load.click();
   await dialog(page).getByRole('button', { name: '불러오기' }).click();
   await expect(alert).toContainText('최신 내용을 불러오지 못했습니다');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(alert).toBeFocused();
   await expectKept();
 
   server.detail = give(latest);
@@ -360,6 +409,7 @@ test('종목명과 사용 안 함 유형은 받은 종목코드일 때만 유지
   await expect(stock(page, 1)).toContainText('사용하지 않는 유형입니다.');
   await old(1).click();
   await expect(old(1)).toHaveCount(0);
+  await expect(stock(page, 1).getByRole('group', { name: '실수유형' })).toBeFocused();
   server.save = accept;
   await save(page).click();
   await expect(page).toHaveURL(DETAIL);
@@ -367,6 +417,8 @@ test('종목명과 사용 안 함 유형은 받은 종목코드일 때만 유지
     ...exact,
     stock_code: 'EX0008',
     mistake_type_codes: ['A'],
+    chart_interval: null,
+    chart_lines: [],
   });
 });
 
@@ -404,7 +456,7 @@ test('수정 화면은 받아 둔 상세가 아니라 새로 받은 값으로 �
     await give({ title: '새 제목' })(route);
   };
   await edit.click();
-  await expect(page.getByRole('progressbar')).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: '불러오는 중', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '일지 수정' })).toHaveCount(0);
   loading.release();
   await expect(title(page)).toHaveValue('새 제목');
@@ -508,6 +560,7 @@ for (const width of [320, 340, 359, 360, 375, 800, 801, 899, 900, 1100, 1101, 14
       stock_code: String(i) + 'W'.repeat(19),
       stock_name: '아주 긴 예시종목 이름 '.repeat(3),
       holding_days: null,
+      chart_editable: true,
     }));
     const server = await mock(page, {
       detail: give({ title: '가'.repeat(200), stocks: wide }),
