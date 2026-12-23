@@ -442,6 +442,28 @@ test('선이 50개면 그리기를 막고 이유를 알리며, 있는 선은 옮
   await expect(toggle(page)).toHaveText('선 목록 50개');
 });
 
+test('그리는 중에 선이 50개가 되면 그리던 것을 버리고, 선을 지워도 되살리지 않는다', async ({ page }) => {
+  const many = Array.from({ length: 49 }, () => ({ type: 'horizontal', price: '100' }));
+  await start(page, { ...open1, chart_lines: many });
+  await toggle(page).click();
+  for (const free of ['수평선 50 삭제', '되돌리기']) {
+    await button(page, '추세선').click();
+    await click(page, A);
+    await expect(hint(page)).toContainText('2/2');
+    await button(page, '수평선 추가').click();
+    await expect(toggle(page)).toHaveText('선 목록 50개');
+    await expect(button(page, '선택')).toHaveAttribute('aria-pressed', 'true');
+
+    await button(page, free).click();
+    await expect(toggle(page)).toHaveText('선 목록 49개');
+    await expect(button(page, '추세선')).toBeEnabled();
+    await expect(button(page, '선택')).toHaveAttribute('aria-pressed', 'true');
+    await expect(hint(page)).toHaveText('선을 누르면 옮기거나 지울 수 있습니다');
+    await click(page, B);
+    await expect(toggle(page)).toHaveText('선 목록 49개');
+  }
+});
+
 test('1년이 지난 종목과 상세의 차트에서는 고르거나 옮길 수 없다', async ({ page }) => {
   await start(page, locked);
   await expect(chart(page, 1).getByRole('button', { name: /추세선|수평선|선택/ })).toHaveCount(0);
