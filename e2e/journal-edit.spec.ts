@@ -223,6 +223,39 @@ test('고친 값만 검사하고 같은 분에 판 시각은 매수보다 빨라
   expect(server.bodies[0]?.stocks[0]).toEqual({ ...exact, sold_at: exact.bought_at });
 });
 
+test('검사 결과가 그려지는 순간에 다음 글자를 넣어도 채워진 일시가 비워지지 않는다', async ({ page }) => {
+  await mock(page, { detail: give() });
+  await openEdit(page);
+  await field(page, 1, '매수 수량').fill('1.5');
+  await save(page).click();
+  await expect(page.getByText('확인할 입력란 1개')).toBeVisible();
+  const sold = time(page, 1, '매도일시');
+  // 글자가 effect보다 먼저 처리되는지는 그때마다 달라, 한 번으로는 놓칠 수 있다.
+  for (let i = 0; i < 12; i += 1) {
+    await sold.getByRole('spinbutton').first().click();
+    await page.keyboard.type('202');
+    await expect(sold.locator('..')).toContainText('끝까지 입력해');
+    // 연도를 다 넣어 오류가 사라지면, 화면이 바뀐 직후이고 effect가 돌기 전에 0을 넣는다.
+    await sold.evaluate((element) => {
+      const root = element.parentElement ?? element;
+      const watcher = new MutationObserver(() => {
+        if (root.textContent?.includes('끝까지 입력해')) return;
+        watcher.disconnect();
+        const month = document.activeElement;
+        if (!month) return;
+        month.textContent = '0';
+        month.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      });
+      watcher.observe(root, { subtree: true, childList: true, characterData: true });
+    });
+    await page.keyboard.type('6');
+    await expect(sold.getByRole('spinbutton').nth(1)).not.toHaveText('01');
+    await expect(sold).toContainText('2026-00-05 09:20');
+    await page.keyboard.type('1');
+    await expect(sold).toContainText('2026-01-05 09:20');
+  }
+});
+
 test('바꾼 것이 없으면 보내지 않고 상세로 돌아간다', async ({ page }) => {
   const server = await mock(page, { detail: give() });
   const types = () => stock(page, 1).getByRole('group', { name: '실수유형' });

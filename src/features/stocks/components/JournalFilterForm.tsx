@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { toDate, toDateString } from '@/shared/lib/date';
 import { EMPTY_FILTER, type JournalFilter, journalFilterSchema } from '../schema';
 import { ErrorMessage } from './ErrorMessage';
+import { useSettledInput } from './useSettledInput';
 import { visuallyHidden } from './visuallyHidden';
 
 interface JournalFilterFormProps {
@@ -135,6 +136,7 @@ function DateField({ name, label, control }: DateFieldProps) {
   } = useController({ name, control });
   // 다시 그릴 때 객체가 바뀌면 DatePicker가 입력 중인 날짜를 지운다. 컴파일러가 value가 같을 때 재사용한다.
   const date = toDate(value);
+  const settled = useSettledInput();
 
   return (
     <DatePicker
@@ -150,6 +152,7 @@ function DateField({ name, label, control }: DateFieldProps) {
         // 오류가 있을 때 초점이 숨은 input이 아니라 보이는 연도 칸으로 간다.
         field: { fieldRef: (field) => ref(field && { focus: () => field.focusField() }) },
         textField: {
+          ...settled,
           onBlur,
           error: Boolean(error),
           helperText: error && <ErrorMessage text={error.message} />,
