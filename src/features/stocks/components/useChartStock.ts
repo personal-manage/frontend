@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { type Control, type UseFormReturn, useFormState, useWatch } from 'react-hook-form';
 import { candlesQuery } from '../api';
 import {
+  type ChartInterval,
   type ChartStock,
   isSameCode,
   type JournalFormValues,
@@ -31,7 +32,7 @@ export function useChartStock(options: ChartStockOptions) {
     control,
     name: [`${name}.stock_code`, `${name}.chart_interval`, `${name}.chart_lines`],
   });
-  const { owner, changeOwner } = useChartOwner(options);
+  const { owner, isFilled, changeOwner } = useChartOwner(options);
   const [shown, setShown] = useState(() => read(getValues(name), owner));
   const afterPress = useAfterPress();
 
@@ -49,7 +50,7 @@ export function useChartStock(options: ChartStockOptions) {
   const leave = () => {
     const { stock_code, chart_lines: lines } = getValues(name);
     const isKept = !stock_code.trim() || isSameCode(stock_code, owner);
-    if (!isKept && lines.length > 0) {
+    if (!isKept && lines.length > 0 && !isFilled) {
       ask(lines.length);
       return false;
     }
@@ -73,21 +74,28 @@ export function useChartStock(options: ChartStockOptions) {
 }
 
 /** 봉과 선이 어느 종목의 것인지. 종목코드를 비워도 남아 있어 다시 넣으면 이어진다. */
-function useChartOwner({ index, form: { getValues, setValue }, saved }: ChartStockOptions) {
+function useChartOwner({ index, form, saved }: ChartStockOptions) {
+  const { getValues, setValue, clearErrors } = form;
   const name = `stocks.${index}` as const;
   const [owner, setOwner] = useState(() => getValues(`${name}.stock_code`).trim());
+  // 종목코드를 바꿔 1년이 지난 종목의 봉과 선을 채웠으면, 그 전에 고른 봉
+  const [replaced, setReplaced] = useState<{ interval: ChartInterval | null } | null>(null);
   return {
     owner,
+    /** 채운 선은 그 종목코드를 넣으면 다시 나오므로, 지울 때 묻지 않는다. */
+    isFilled: replaced !== null,
     changeOwner: (code: string) => {
       // 1년이 지난 종목은 봉과 선이 저장된 것과 같아야 저장된다.
       const locked = saved.find((one) => !one.chart_editable && isSameCode(one.stock_code, code));
-      const wasLocked = !getValues(`${name}.chart_editable`);
+      const [picked, editable] = getValues([`${name}.chart_interval`, `${name}.chart_editable`]);
+      const interval = replaced ? replaced.interval : editable ? picked : null;
       const dirty = { shouldDirty: true };
-      if (locked || wasLocked) {
-        setValue(`${name}.chart_interval`, locked?.chart_interval ?? null, dirty);
-      }
+      setValue(`${name}.chart_interval`, locked ? locked.chart_interval : interval, dirty);
       setValue(`${name}.chart_lines`, locked?.chart_lines ?? [], dirty);
       setValue(`${name}.chart_editable`, !locked, dirty);
+      // 앞 종목의 봉과 선이 거부된 것은 새 종목과 관계없다.
+      clearErrors([`${name}.chart_interval`, `${name}.chart_editable`]);
+      setReplaced(locked ? { interval } : null);
       setOwner(code);
     },
   };

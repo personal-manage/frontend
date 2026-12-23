@@ -1,6 +1,7 @@
 import AddIcon from '@mui/icons-material/Add';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
+import type { SubmitEvent } from 'react';
 import type { Control } from 'react-hook-form';
 import { Link, type To, useLocation } from 'react-router';
 import { Page } from '@/shared/ui/Page';
@@ -17,6 +18,7 @@ import {
   useJournalForm,
 } from './components/useJournalForm';
 import { useStockList } from './components/useStockList';
+import { useStockSections } from './components/useStockSections';
 import type { JournalFormValues } from './schema';
 
 interface JournalFormProps extends JournalFormOptions {
@@ -27,12 +29,14 @@ interface JournalFormProps extends JournalFormOptions {
 export function JournalForm({ title, cancelTo, ...options }: JournalFormProps) {
   const { form, formRef, alertRef, saving, failure, guard, onSubmit } = useJournalForm(options);
   const { fields, add, askRemove, removeDialog } = useStockList(form);
+  const { saved, expire, attach, leaveAll } = useStockSections(options.edit?.stocks);
   const { control, formState } = form;
   // 상세로 돌아가도 "목록"이 보던 조건으로 이어지게 넘긴다.
   const { state } = useLocation();
+  const submit = (event: SubmitEvent) => (leaveAll() ? onSubmit(event) : event.preventDefault());
 
   return (
-    <form noValidate ref={formRef} onSubmit={onSubmit}>
+    <form noValidate ref={formRef} onSubmit={submit}>
       <Page
         title={title}
         actions={
@@ -57,8 +61,9 @@ export function JournalForm({ title, cancelTo, ...options }: JournalFormProps) {
               index={index}
               stockCount={fields.length}
               onRemove={() => askRemove(index)}
-              form={form}
-              saved={options.edit?.stocks ?? []}
+              {...{ form, saved }}
+              onExpire={expire}
+              ref={attach(id)}
             />
           ))}
           <Button variant="outlined" startIcon={<AddIcon />} onClick={add}>

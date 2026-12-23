@@ -27,10 +27,12 @@ interface ChartEditorProps {
   form: UseFormReturn<JournalFormValues>;
   stock: ChartStock;
   saved: JournalStock[];
+  /** 폼을 연 뒤에 받은 종목의 1년이 지났다. */
+  onExpire: (stock: JournalStock) => void;
 }
 
 /** 작성·수정의 차트. 매수한 지 1년이 지난 종목은 상세처럼 보기만 한다. */
-export function ChartEditor({ index, form, stock, saved }: ChartEditorProps) {
+export function ChartEditor({ index, form, stock, saved, onExpire }: ChartEditorProps) {
   const { control, clearErrors } = form;
   const name = `stocks.${index}` as const;
   const { field } = useController({ control, name: `${name}.chart_interval` });
@@ -46,7 +48,7 @@ export function ChartEditor({ index, form, stock, saved }: ChartEditorProps) {
   if (!editable) return <LockedChart stock={stock} />;
   return (
     <>
-      <RestoreAlert index={index} form={form} saved={saved} />
+      <RestoreAlert {...{ index, form, saved, onExpire }} />
       <StockChart
         stock={stock}
         height={HEIGHT}
@@ -93,7 +95,7 @@ function LockedChart({ stock }: Pick<ChartEditorProps, 'stock'>) {
 }
 
 /** 선의 수와, 봉이나 선이 저장된 것과 다른지. */
-function useSaveStatus({ index, form, stock }: Omit<ChartEditorProps, 'saved'>) {
+function useSaveStatus({ index, form, stock }: Pick<ChartEditorProps, 'index' | 'form' | 'stock'>) {
   const received = useReceivedStock(form.control, index);
   const { chart_interval: interval, chart_lines: lines } = stock;
   const changed =
@@ -104,7 +106,7 @@ function useSaveStatus({ index, form, stock }: Omit<ChartEditorProps, 'saved'>) 
 }
 
 /** 열어 둔 사이에 1년이 지나 저장이 거부됐을 때, 저장된 봉과 선으로 되돌리는 알림. */
-function RestoreAlert({ index, form, saved }: Omit<ChartEditorProps, 'stock'>) {
+function RestoreAlert({ index, form, saved, onExpire }: Omit<ChartEditorProps, 'stock'>) {
   const { control, getValues, setValue, clearErrors } = form;
   const name = `stocks.${index}` as const;
   const { field } = useController({ control, name: `${name}.chart_editable` });
@@ -121,6 +123,7 @@ function RestoreAlert({ index, form, saved }: Omit<ChartEditorProps, 'stock'>) {
       setValue(`${name}.chart_interval`, stock.chart_interval, { shouldDirty: true });
       setValue(`${name}.chart_lines`, stock.chart_lines, { shouldDirty: true });
       field.onChange(false);
+      onExpire(stock);
       clearErrors([`${name}.chart_interval`, `${name}.chart_editable`]);
     });
     section?.focus();

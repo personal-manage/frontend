@@ -628,3 +628,59 @@ test.describe('터치 기기', () => {
     await expect(chart(page, 1)).toContainText('매도 표시: 2026-01-06');
   });
 });
+
+test('초점을 옮기지 않고 저장을 눌러도 선을 지울지 먼저 묻는다', async ({ page }) => {
+  const server = await mock(page, { detail: give(open1) });
+  await openEdit(page);
+  await code(page, 1).fill('EX0009');
+  const click = () => save(page).evaluate((button: HTMLButtonElement) => button.click());
+  await click();
+  await expect(dialog(page)).toContainText('그린 선 2개를 지웁니다.');
+  await page.waitForTimeout(300);
+  expect(server.bodies).toHaveLength(0);
+  await dialog(page).getByRole('button', { name: '바꾸기' }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await click();
+  await expect(page).toHaveURL(DETAIL);
+  expect(server.bodies[0]?.stocks[0]?.chart_lines).toEqual([]);
+});
+
+test('1년이 지나 거부된 종목은 코드를 바꾸면 오류가 없어지고, 되돌린 뒤에는 계속 보기 전용이다', async ({
+  page,
+}) => {
+  const refuse = reject(400, { 'stocks.0.chart_editable': '매수한 지 1년이 지났습니다.' });
+  await mock(page, { detail: give(open1), save: refuse });
+  await openEdit(page);
+  await interval(page, 1, '5분').click();
+  await save(page).click();
+  await expect(page.getByText('확인할 입력란 1개')).toBeVisible();
+  await enterCode(page, 1, 'EX0009');
+  await dialog(page).getByRole('button', { name: '바꾸기' }).click();
+  await expect(page.getByText('확인할 입력란')).toHaveCount(0);
+  await expect(stock(page, 1).getByRole('alert')).toHaveCount(0);
+
+  await enterCode(page, 1, 'EX0001');
+  await save(page).click();
+  await stock(page, 1).getByRole('button', { name: '저장된 봉과 선으로 되돌리기' }).click();
+  await enterCode(page, 1, 'EX0009');
+  await dialog(page).getByRole('button', { name: '바꾸기' }).click();
+  await expect(interval(page, 1, '5분')).toBeEnabled();
+  await enterCode(page, 1, 'EX0001');
+  await expect(canvas(page, 1)).toHaveAccessibleName(/1시간봉.*선 2개$/);
+  await expect(interval(page, 1, '5분')).toHaveCount(0);
+});
+
+test('1년이 지난 종목의 코드를 잘못 넣었다 고치면 묻지 않고 고른 봉이 돌아온다', async ({ page }) => {
+  const picking = { ...other, chart_interval: '15m' };
+  const server = await mock(page, { detail: give(locked, picking) });
+  await openEdit(page);
+  await enterCode(page, 2, 'EX0001');
+  await expect(canvas(page, 2)).toHaveAccessibleName(/1시간봉.*선 2개$/);
+  await enterCode(page, 2, 'EX0002');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(canvas(page, 2)).toHaveAccessibleName(/15분봉.*선 0개$/);
+  await title(page).fill('고친 제목');
+  await save(page).click();
+  await expect(page).toHaveURL(DETAIL);
+  expect(picked(server.bodies[0]?.stocks[1])).toEqual({ chart_interval: '15m', chart_lines: [] });
+});

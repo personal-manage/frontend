@@ -3,7 +3,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import type { FocusEvent, ReactNode } from 'react';
+import { type FocusEvent, type ReactNode, type Ref, useImperativeHandle } from 'react';
 import { type Control, type UseFormReturn, useWatch } from 'react-hook-form';
 import type { JournalFormValues, JournalStock } from '../schema';
 import { ChartEditor } from './ChartEditor';
@@ -16,6 +16,7 @@ import { ErrorMessage } from './ErrorMessage';
 import { NumberField } from './NumberField';
 import { useChartStock } from './useChartStock';
 import { useFieldError } from './useFieldError';
+import type { StockHandle } from './useStockSections';
 
 interface StockFieldsProps {
   index: number;
@@ -24,12 +25,17 @@ interface StockFieldsProps {
   form: UseFormReturn<JournalFormValues>;
   /** 수정할 때 받은 종목 */
   saved: JournalStock[];
+  /** 폼을 연 뒤에 받은 종목의 1년이 지났다. */
+  onExpire: (stock: JournalStock) => void;
+  ref: Ref<StockHandle>;
 }
 
 /** 종목 하나의 입력란. 제목 줄, 차트, 거래 정보, 내 기록 순서다. */
-export function StockFields({ index, stockCount, onRemove, form, saved }: StockFieldsProps) {
+export function StockFields(props: StockFieldsProps) {
+  const { index, stockCount, onRemove, form, saved, onExpire, ref } = props;
   const { control } = form;
   const { stock, stockName, leave, leaveTimes, codeDialog } = useChartStock({ index, form, saved });
+  useImperativeHandle(ref, () => ({ leave }));
   return (
     <>
       <Box
@@ -39,7 +45,7 @@ export function StockFields({ index, stockCount, onRemove, form, saved }: StockF
         sx={{ pt: 2.5, pb: 3.5, borderTop: 1, borderColor: 'text.primary' }}
       >
         <StockHeader {...{ index, stockCount, onRemove, control, stockName }} onLeave={leave} />
-        <ChartEditor {...{ index, form, stock, saved }} />
+        <ChartEditor {...{ index, form, stock, saved, onExpire }} />
         <Part title="거래 정보" onBlur={leaveTimes}>
           <TradeFields index={index} control={control} />
         </Part>
@@ -56,8 +62,8 @@ interface StockHeaderProps extends Pick<StockFieldsProps, 'index' | 'stockCount'
   control: Control<JournalFormValues>;
   /** 찾은 이름. 찾지 못했으면 null, 아직 모르면 undefined다. */
   stockName: string | null | undefined;
-  /** 종목코드를 다 넣었다. 먼저 물을 것이 있으면 false를 돌려준다. */
-  onLeave: () => boolean;
+  /** 종목코드를 다 넣었다. */
+  onLeave: () => void;
 }
 
 function StockHeader(props: StockHeaderProps) {
@@ -120,10 +126,6 @@ function CodeField({ index, stockCount, control, stockName, onLeave }: StockHead
       onBlur={(event) => {
         void onBlur(event);
         onLeave();
-      }}
-      onKeyDown={(event) => {
-        // Enter는 입력란을 벗어나지 않고 저장하므로, 선을 지울지 먼저 묻는다.
-        if (event.key === 'Enter' && !onLeave()) event.preventDefault();
       }}
       error={Boolean(error)}
       helperText={error ? <ErrorMessage text={error.message} /> : nameHelp(stockName)}
