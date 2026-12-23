@@ -8,7 +8,8 @@ import {
 } from '../schema';
 
 const EMPTY_POINT = { time: '', price: '' };
-const NEW_LINES: Record<LineFormValues['type'], LineFormValues> = {
+/** 값을 넣기 전의 선 */
+export const NEW_LINES: Record<LineFormValues['type'], LineFormValues> = {
   horizontal: { type: 'horizontal', price: '' },
   trend: { type: 'trend', points: [EMPTY_POINT, EMPTY_POINT] },
 };
@@ -36,13 +37,19 @@ export function useLines(index: number, form: UseFormReturn<JournalFormValues>) 
       record({ ids: [], spoken: '선을 모두 지웠습니다' });
       write([]);
     },
-    /** 빈 선을 더한다. 봉을 고르지 않았으면 보던 봉을 고른 것으로 한다. */
-    add: (type: LineFormValues['type'], shown: ChartInterval) => {
+    /** 선을 더하고 그 번호를 돌려준다. 봉을 고르지 않았으면 보던 봉을 고른 것으로 한다. */
+    add: (line: LineFormValues, shown: ChartInterval) => {
       record({ ids: [...ids, nextId], nextId: nextId + 1 });
       if (getValues(`${name}.chart_interval`) === null) {
         setValue(`${name}.chart_interval`, shown, { shouldDirty: true });
       }
-      write([...lines, NEW_LINES[type]]);
+      write([...lines, line]);
+      return nextId;
+    },
+    /** 차트에서 옮긴 선으로 바꾼다. */
+    replace: (line: number, next: LineFormValues) => {
+      record({ ids });
+      write(lines.map((one, at) => (at === line ? next : one)));
     },
     remove: (line: number) => {
       record({ ids: ids.filter((_, at) => at !== line) });

@@ -31,6 +31,7 @@ const chartIntervalSchema = z.enum(['5m', '15m', '1h', '4h', '1d']);
 export type ChartInterval = z.infer<typeof chartIntervalSchema>;
 
 const linePointSchema = z.object({ time: timeSchema, price: decimalSchema });
+export type LinePoint = z.infer<typeof linePointSchema>;
 const chartLineSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('horizontal'), price: decimalSchema }),
   z.object({ type: z.literal('trend'), points: z.tuple([linePointSchema, linePointSchema]) }),
@@ -360,15 +361,19 @@ const toLineBody = (line: LineFormValues) =>
     ? { ...line, price: toPlainNumber(line.price) }
     : { ...line, points: line.points.map(toPointBody) };
 
-/** 차트에 그릴 선. 덜 넣었거나 틀린 선은 뺀다. */
-export function drawableLines(
-  stock: Pick<StockFormValues, 'received' | 'chart_lines' | 'chart_editable'>,
-): ChartLine[] {
-  return stock.chart_lines.flatMap((line) => {
-    if (stock.chart_editable && lineIssues(line, stock.received).length > 0) return [];
-    return chartLineSchema.safeParse(toLineBody(line)).data ?? [];
+type LinesOfStock = Pick<StockFormValues, 'received' | 'chart_lines' | 'chart_editable'>;
+
+/** 차트에 그릴 선과, 폼에서 그 선의 순서. 덜 넣었거나 틀린 선은 뺀다. */
+function findDrawable(stock: LinesOfStock): { line: ChartLine; at: number }[] {
+  return stock.chart_lines.flatMap((typed, at) => {
+    if (stock.chart_editable && lineIssues(typed, stock.received).length > 0) return [];
+    const line = chartLineSchema.safeParse(toLineBody(typed)).data;
+    return line ? [{ line, at }] : [];
   });
 }
+export const drawableLines = (stock: LinesOfStock) => findDrawable(stock).map(({ line }) => line);
+/** `drawableLines`의 선마다 폼에서 몇 번째인지. */
+export const drawableOrders = (stock: LinesOfStock) => findDrawable(stock).map(({ at }) => at);
 
 /** 입력란에 보이는 값이 같은 선들인지. 쉼표나 소수 끝의 0만 다른 것은 같다. */
 export function isSameLines(a: LineFormValues[], b: LineFormValues[]) {

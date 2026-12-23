@@ -15,7 +15,7 @@ import {
   MAX_LINES,
 } from '../schema';
 import { ChartLineRow, type FocusTarget } from './ChartLineRow';
-import type { Lines } from './useLines';
+import { type Lines, NEW_LINES } from './useLines';
 import { type ChartState, hasNoChart } from './useStockCandles';
 import { visuallyHidden } from './visuallyHidden';
 
@@ -116,7 +116,7 @@ function lineActions(
   return {
     add: (type: LineFormValues['type']) => {
       const at = lines.lines.length;
-      flushSync(() => lines.add(type, interval));
+      flushSync(() => lines.add(NEW_LINES[type], interval));
       focus(type === 'horizontal' ? `${at}.price` : `${at}.points.0.time`);
     },
     remove: (at: number) => {

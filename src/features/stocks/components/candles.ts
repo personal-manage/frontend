@@ -97,32 +97,51 @@ function lastStarted(candles: Candle[], time: number): number {
   return low;
 }
 
-/** 차트에 놓을 선. `at`은 봉의 순서이고, 소수는 그 봉 안에서 지난 비율이다. */
-export type PlacedLine =
+/** 그 시각(초)이 든 봉의 순서와, 봉 안에서 지난 비율. 봉이 없으면 `findCandle`과 같다. */
+export function locate(series: CandleSeries, time: number) {
+  const index = findCandle(series, time);
+  if (typeof index !== 'number') return index;
+  const start = series.candles[index]?.time ?? 0;
+  const ratio = (time - start) / (endOf(start, series.interval) - start);
+  return { index, ratio: Math.min(1, Math.max(0, ratio)) };
+}
+
+/** 그 봉에서 비율만큼 지난 시각(초). */
+export function timeWithin({ interval, candles }: CandleSeries, index: number, ratio: number) {
+  const start = candles[index]?.time ?? 0;
+  return start + Math.round(ratio * (endOf(start, interval) - start));
+}
+
+/**
+ * 차트에 놓을 선. `at`은 봉의 순서이고, 소수는 그 봉 안에서 지난 비율이다.
+ * `order`는 그 종목의 선 가운데 몇 번째인지다.
+ */
+export type PlacedLine = { order: number } & (
   | { type: 'horizontal'; price: number; label: string }
-  | { type: 'trend'; points: { at: number; price: number }[] };
+  | { type: 'trend'; points: { at: number; price: number }[] }
+);
 
 /** 저장된 선을 놓을 곳을 찾는다. 받은 봉 밖에 있는 선은 그리지 않고 방향마다 센다. */
 export function placeLines(series: CandleSeries, lines: ChartLine[]) {
   const placed: PlacedLine[] = [];
   const missing = { before: 0, after: 0, never: 0 };
-  for (const line of lines) {
+  for (const [order, line] of lines.entries()) {
     if (line.type === 'horizontal') {
-      const { price } = line;
-      placed.push({ type: 'horizontal', price: Number(price), label: formatAmount(price) });
+      const { type, price } = line;
+      placed.push({ order, type, price: Number(price), label: formatAmount(price) });
       continue;
     }
     const points = line.points.map(({ time, price }) => {
-      const seconds = toSeconds(time);
-      const found = findCandle(series, seconds);
-      if (typeof found !== 'number') return found ?? 'never';
-      const start = series.candles[found]?.time ?? 0;
-      const ratio = (seconds - start) / (endOf(start, series.interval) - start);
-      return { at: found + Math.min(1, Math.max(0, ratio)), price: Number(price) };
+      const found = locate(series, toSeconds(time)) ?? 'never';
+      if (typeof found === 'string') return found;
+      return { at: found.index + found.ratio, price: Number(price) };
     });
     const lost = (['never', 'before', 'after'] as const).find((side) => points.includes(side));
     if (lost) missing[lost] += 1;
-    else placed.push({ type: 'trend', points: points.filter((point) => typeof point === 'object') });
+    else {
+      const ends = points.filter((point) => typeof point === 'object');
+      placed.push({ order, type: 'trend', points: ends });
+    }
   }
   return { placed, missing };
 }

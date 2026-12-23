@@ -9,10 +9,49 @@ export interface ChartStatus {
   changed: boolean;
 }
 
-interface ChartFootProps {
-  /** 도구가 있는 틀 안에 있는지 */
-  framed: boolean;
+interface ChartHintProps {
+  /** 지금 고른 도구의 사용법. 차트를 쓸 수 없으면 비어 있다. */
+  text: string;
+  /** 그리는 중인지 */
+  isDrawing: boolean;
   status: ChartStatus | null;
+}
+
+/** 차트 바로 아래의 사용법과 저장 상태. */
+export function ChartHint({ text, isDrawing, status }: ChartHintProps) {
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        columnGap: 2,
+        px: 1.5,
+        pt: '5px',
+        borderTop: 1,
+        borderColor: 'divider',
+        typography: 'caption',
+        lineHeight: '20px',
+        color: 'text.secondary',
+        // 문구가 두세 줄이 되는 폭에서는, 바뀌어도 아래가 밀리지 않게 그만큼 비워 둔다.
+        minHeight: { xs: 46, md: 26 },
+        '@media (max-width: 359.95px)': { minHeight: 66 },
+      }}
+    >
+      <Box role="status" sx={isDrawing ? { color: 'primary.main', fontWeight: 500 } : undefined}>
+        {text}
+      </Box>
+      {status && (
+        <Box sx={{ flex: 'none', ...(status.changed && { color: 'text.primary', fontWeight: 500 }) }}>
+          {status.text}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+interface ChartFootProps {
+  /** 도구가 있는 틀 안에 있는지. 사용법 줄 아래에 이어진다. */
+  framed: boolean;
   /** 차트에 보이지 않는 것이 있으면 그 이유 */
   notices: string[];
   /** 이어 받지 못한 쪽 */
@@ -23,7 +62,7 @@ interface ChartFootProps {
 
 /** 차트 아래의 안내, 출처와 기준 시각, 라이브러리의 저작권 표시. */
 export function ChartFoot(props: ChartFootProps) {
-  const { framed, status, notices, failedSide, onRetry, series } = props;
+  const { framed, notices, failedSide, onRetry, series } = props;
   const oneLine = framed ? FRAMED_ONE_LINE : ONE_LINE;
   return (
     <Box
@@ -32,9 +71,8 @@ export function ChartFoot(props: ChartFootProps) {
         flexWrap: 'wrap',
         justifyContent: 'space-between',
         columnGap: 2,
-        py: '5px',
-        px: framed ? 1.5 : 0,
-        borderTop: 1,
+        pb: '5px',
+        ...(framed ? { px: 1.5 } : { pt: '5px', borderTop: 1 }),
         borderColor: 'divider',
         typography: 'caption',
         lineHeight: '20px',
@@ -63,17 +101,12 @@ export function ChartFoot(props: ChartFootProps) {
         )}
       </Box>
       <Source series={series} oneLine={oneLine} />
-      {status && (
-        <Box sx={{ flex: 'none', ...(status.changed && { color: 'text.primary', fontWeight: 500 }) }}>
-          {status.text}
-        </Box>
-      )}
     </Box>
   );
 }
 
 const ONE_LINE = '@media (min-width: 1101px)';
-// 저장 상태까지 한 줄에 들어가는 폭이다.
+// 틀 안은 안내와 출처가 한 줄에 들어가는 폭이 더 넓다.
 const FRAMED_ONE_LINE = '@media (min-width: 1200px)';
 
 function Source({ series, oneLine }: Pick<ChartFootProps, 'series'> & { oneLine: string }) {
