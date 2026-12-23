@@ -20,9 +20,9 @@ import { ChartTools } from './ChartTools';
 import { ErrorMessage } from './ErrorMessage';
 import { StockChart } from './StockChart';
 import { useFieldError } from './useFieldError';
+import { handleLineKeys, useLineDrawing } from './useLineDrawing';
 import type { Lines } from './useLines';
 import { useReceivedStock } from './useReceivedStock';
-import { hasNoChart } from './useStockCandles';
 
 interface ChartEditorProps {
   index: number;
@@ -37,18 +37,14 @@ interface ChartEditorProps {
 /** 작성·수정의 차트. 매수한 지 1년이 지난 종목은 상세처럼 보기만 한다. */
 export function ChartEditor(props: ChartEditorProps) {
   const { index, form, stock, lines } = props;
-  const { control, clearErrors } = form;
-  const name = `stocks.${index}` as const;
-  const { field } = useController({ control, name: `${name}.chart_interval` });
-  const editable = useWatch({ control, name: `${name}.chart_editable` });
+  const { control } = form;
+  const { ref, pick } = useIntervalField(props);
+  const editable = useWatch({ control, name: `stocks.${index}.chart_editable` });
   const status = useSaveStatus(props);
+  const drawing = useLineDrawing(props);
+  const listRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const interval = chartInterval(stock);
-
-  const pick = (next: ChartInterval) => {
-    clearErrors([`${name}.chart_interval`, `${name}.chart_editable`]);
-    field.onChange(next);
-  };
 
   if (!editable) return <LockedChart stock={stock} />;
   return (
@@ -61,11 +57,8 @@ export function ChartEditor(props: ChartEditorProps) {
           tools: (state) => (
             <>
               <ChartTools
-                interval={interval}
-                disabled={hasNoChart(state)}
+                {...{ interval, state, lines, drawing, ref }}
                 onPick={pick}
-                ref={field.ref}
-                lines={lines}
                 // 목록이 화면 밖에 있을 때 누른 자리에서 벗어나지 않게 한다.
                 onUndoneAll={() => toggleRef.current?.focus({ preventScroll: true })}
               />
@@ -74,8 +67,12 @@ export function ChartEditor(props: ChartEditorProps) {
             </>
           ),
           status,
+          drawing,
+          onKeyDown: (event) => handleLineKeys(event, drawing, lines.undo, listRef.current),
           lineList: (state) => (
-            <ChartLineList {...{ index, control, lines, interval, state, toggleRef }} />
+            <div ref={listRef}>
+              <ChartLineList {...{ index, control, lines, interval, state, toggleRef }} />
+            </div>
           ),
           showDaily: () => pick('1d'),
         }}
@@ -86,6 +83,17 @@ export function ChartEditor(props: ChartEditorProps) {
 
 // 노트북 높이에서도 차트와 거래 정보가 함께 보이게 한다.
 const HEIGHT = { xs: 280, md: 'clamp(240px, 100vh - 480px, 320px)' };
+
+/** 고른 봉. 다른 봉을 고르면 그 종목의 봉이 거부된 오류를 지운다. */
+function useIntervalField({ index, form }: Pick<ChartEditorProps, 'index' | 'form'>) {
+  const name = `stocks.${index}` as const;
+  const { field } = useController({ control: form.control, name: `${name}.chart_interval` });
+  const pick = (next: ChartInterval) => {
+    form.clearErrors([`${name}.chart_interval`, `${name}.chart_editable`]);
+    field.onChange(next);
+  };
+  return { ref: field.ref, pick };
+}
 
 interface ToolErrorProps extends Pick<ChartEditorProps, 'index' | 'form'> {
   field: 'chart_interval' | 'chart_lines';
