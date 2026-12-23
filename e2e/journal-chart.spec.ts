@@ -298,7 +298,7 @@ test('저장된 선을 글로도 알리고 보이지 않는 선은 이유를 적
     '수평선: 10,300.5원. 수평선: 99,999원. 추세선: 2026-01-08 13:10 10,600원부터 2026-01-05 09:20 10,000원까지',
   );
   await expect(chart(page)).toContainText(
-    '선 1개는 왼쪽으로 더 이동하면 보입니다 · 이 봉에서 표시할 수 없는 선 1개 · 선 1개는 보이는 가격 범위 밖에 있습니다',
+    '선 1개는 왼쪽으로 더 이동하면 보입니다 · 이 봉에서 표시할 수 없는 선 1개 · 선 1개는 가격 범위 밖에 있습니다',
   );
   await expect(chart(page, 2)).toContainText('이 봉에서 표시할 수 없는 선 1개');
   await expect(chart(page, 2)).not.toContainText('왼쪽으로');
@@ -603,7 +603,7 @@ for (const width of [320, 340, 359, 360, 375, 800, 801, 1100, 1101, 1440]) {
     expect(await top()).toBe(before);
     answer = candles({ scale: 700 });
     await again.click();
-    await expect(chart(page).getByText('선 1개는 보이는 가격 범위 밖에 있습니다')).toBeVisible();
+    await expect(chart(page).getByText('선 1개는 가격 범위 밖에 있습니다')).toBeVisible();
     expect(await top()).toBe(before);
     const values = await chart(page)
       .getByText('종가')
@@ -636,7 +636,7 @@ test('이어 받는 중에 끝에서 더 가려 해도 끝이라고 알리지 �
 test('봉과 선이 바뀌면 앞 차트의 안내가 남지 않는다', async ({ page }) => {
   const stocks = [stock(1, { chart_interval: '1d', chart_lines: [horizontal('99999')] })];
   await open(page, stocks);
-  const outside = chart(page).getByText('보이는 가격 범위 밖에 있습니다');
+  const outside = chart(page).getByText('가격 범위 밖에 있습니다');
   await expect(outside).toBeVisible();
   stocks[0] = stock(1, { chart_interval: '1h' });
   await returnToWindow(page);

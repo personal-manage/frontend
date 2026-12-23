@@ -180,13 +180,15 @@ test('종목을 고치고 빼고 더하면 고친 것만 바뀐다', async ({ pa
   ]);
 });
 
-test('봉과 선은 뺐다 다시 넣어도 종목코드로 되찾고 다른 코드에는 넣지 않는다', async ({ page }) => {
+test('1년이 지난 종목은 뺐다 다시 넣어도 저장된 봉과 선을 되찾고 다른 코드에는 넣지 않는다', async ({ page }) => {
   const server = await mock(page, { detail: give() });
   await openEdit(page);
   await removeButton(page, 1).click();
   await dialog(page).getByRole('button', { name: '제거' }).click();
   await expect(field(page, 1, '종목코드')).toHaveValue('EX0002');
   await field(page, 2, '종목코드').fill('EX0008');
+  await field(page, 2, '종목코드').press('Tab');
+  await dialog(page).getByRole('button', { name: '바꾸기' }).click();
   await add(page).click();
   await fillStock(page, 3, ' ex0001 ');
   await save(page).click();
@@ -197,7 +199,9 @@ test('봉과 선은 뺐다 다시 넣어도 종목코드로 되찾고 다른 코
     chart_lines,
   });
   const none = { chart_interval: null, chart_lines: [] };
-  expect(server.bodies[0]?.stocks.map(chart)).toEqual([none, none, chart(exact)]);
+  // 고른 봉은 다른 종목에도 뜻이 있어 남는다.
+  const kept = { ...none, chart_interval: '1d' };
+  expect(server.bodies[0]?.stocks.map(chart)).toEqual([none, kept, chart(exact)]);
   expect(server.bodies[0]?.stocks[2]).not.toHaveProperty('chart_editable');
 });
 
@@ -403,6 +407,8 @@ test('종목명과 사용 안 함 유형은 받은 종목코드일 때만 유지
 
   // 다른 종목이면 새로 고른 것이라 서버가 거부하고, 빼면 다시 고를 수 없다.
   await code.fill('EX0008');
+  await code.press('Tab');
+  await dialog(page).getByRole('button', { name: '바꾸기' }).click();
   server.save = reject(400, { 'stocks.0.mistake_type_codes': '사용하지 않는 유형입니다.' });
   await save(page).click();
   await expect(stock(page, 1).getByRole('group', { name: '실수유형' })).toBeFocused();

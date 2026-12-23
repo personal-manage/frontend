@@ -168,6 +168,16 @@ const situations = (): Situation[] => [
     ],
   ],
   ['저장 충돌을 보는 일지', [stock('EX0002', 11)]],
+  [
+    '매수한 지 곧 1년이 되는 종목',
+    [
+      stock('EX0003', 360, {
+        sold_at: at(300, '11:00'),
+        chart_interval: '1d',
+        chart_lines: lines(at(360, '09:20'), at(300, '09:00')),
+      }),
+    ],
+  ],
 ];
 
 const COUNT = 45;

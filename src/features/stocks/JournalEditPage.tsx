@@ -64,7 +64,7 @@ function EditForm({ journal, loadLatest }: { journal: Journal; loadLatest: () =>
       cancelTo={detail}
       save={mutate}
       onSaved={showDetail}
-      edit={{ detail, loadLatest, onUnchanged: showDetail }}
+      edit={{ detail, stocks: received.stocks, loadLatest, onUnchanged: showDetail }}
     />
   );
 }

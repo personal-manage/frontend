@@ -185,6 +185,39 @@ export const theme = createTheme(
           edgeEnd: { marginRight: 2 },
         },
       },
+      // 도구처럼 붙어 있는 버튼. 고른 것만 옅은 바탕을 준다.
+      MuiToggleButtonGroup: {
+        styleOverrides: { root: { gap: 2, [narrow]: { '& > button': { flex: 1, padding: 0 } } } },
+      },
+      MuiToggleButton: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            ...theme.typography.body2,
+            height: 30,
+            padding: '0 9px',
+            border: 0,
+            whiteSpace: 'nowrap',
+            color: theme.palette.text.secondary,
+            // 묶음의 첫째와 끝만 둥근 것을 모두 둥글게 한다.
+            '&&': { margin: 0, borderRadius: theme.shape.borderRadius },
+            '&:hover': {
+              color: theme.palette.text.primary,
+              backgroundColor: theme.palette.surfaceMuted,
+            },
+            '&.Mui-selected, &.Mui-selected:hover': {
+              color: theme.palette.primary.main,
+              backgroundColor: theme.palette.primarySoft,
+            },
+            '&.Mui-disabled': {
+              border: 0,
+              color: theme.palette.text.disabled,
+              backgroundColor: 'transparent',
+              opacity: 0.6,
+            },
+            [narrow]: { height: 38 },
+          }),
+        },
+      },
       MuiListItemButton: {
         styleOverrides: {
           root: ({ theme }) => ({

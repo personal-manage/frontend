@@ -51,4 +51,6 @@ export function useStockList(form: UseFormReturn<JournalFormValues>) {
 
 const isEmpty = (stock: StockFormValues) =>
   !stock.received &&
+  stock.chart_interval === null &&
+  stock.chart_lines.length === 0 &&
   STOCK_FIELDS.every((field) => String(stock[field]) === String(EMPTY_STOCK[field]));

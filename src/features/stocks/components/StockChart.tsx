@@ -1,28 +1,47 @@
 import Box from '@mui/material/Box';
-import { type Ref, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useRef, useState } from 'react';
 import type { CandleSeries } from '../api';
-import { type Candle, chartInterval, type JournalStock } from '../schema';
+import { type Candle, chartInterval, type ChartStock } from '../schema';
 import type { ChartHandle } from './CandleChart';
-import { candleTime, type ChartView, chartNotices, describeMarks } from './candles';
+import {
+  candleTime,
+  type ChartView,
+  chartNotices,
+  describeMarks,
+  INTERVAL_NAMES,
+} from './candles';
 import { ChartBoundary } from './ChartBoundary';
-import { ChartFoot } from './ChartFoot';
+import { ChartFoot, type ChartStatus } from './ChartFoot';
 import { ChartHead } from './ChartHead';
 import { ChartMessage } from './ChartMessage';
-import { useNear, useStockCandles } from './useStockCandles';
+import { type ChartState, hasNoChart, useNear, useStockCandles } from './useStockCandles';
 import { visuallyHidden } from './visuallyHidden';
 
-/** 저장된 봉과 선을 보기만 하는 차트. 불러오지 못해도 상세의 나머지는 그대로 보인다. */
-export function StockChart({ stock }: { stock: JournalStock }) {
+interface StockChartProps {
+  stock: ChartStock;
+  /** 차트 자리의 높이. 정하지 않으면 상세의 높이다. */
+  height?: ChartHeight;
+  /** 작성·수정에만 있다. 없으면 저장된 봉과 선을 보기만 한다. */
+  editor?: {
+    /** 차트 위의 도구 */
+    tools: (state: ChartState) => ReactNode;
+    status: ChartStatus | null;
+    /** 고른 봉의 데이터가 없을 때 일봉으로 바꾼다. */
+    showDaily: () => void;
+  };
+}
+type ChartHeight = Record<'xs' | 'md', number | string>;
+
+/** 종목의 봉과 선. 불러오지 못해도 화면의 나머지는 그대로 보인다. */
+export function StockChart({ stock, height = { xs: 280, md: 340 }, editor }: StockChartProps) {
   const { ref, near } = useNear();
   const candles = useStockCandles(stock, near);
-  const { series, failedSide } = candles;
-  const handleRef = useRef<ChartHandle>(null);
-  const look = useChartLook(candles);
   // 누른 버튼이 사라지므로 초점을 차트 구역으로 옮긴다.
   const retry = (run: () => void) => {
     ref.current?.focus();
     run();
   };
+  const { stock_code: code, bought_at: bought, sold_at: sold } = stock;
 
   return (
     <Box
@@ -30,10 +49,45 @@ export function StockChart({ stock }: { stock: JournalStock }) {
       role="group"
       aria-label="차트"
       tabIndex={-1}
-      sx={{ position: 'relative', borderTop: 1, borderColor: 'divider' }}
+      sx={{
+        position: 'relative',
+        ...(editor ? { border: 1, borderRadius: 1 } : { borderTop: 1 }),
+        // border가 색까지 정하므로 뒤에 둔다.
+        borderColor: 'divider',
+      }}
     >
+      {editor?.tools(candles.state)}
+      {/* 봉이나 일시가 바뀌면 보던 구간을 버리고 처음 보일 구간부터 다시 보인다. */}
+      <ChartBody
+        key={[code, chartInterval(stock), bought, sold].join()}
+        {...{ stock, candles, near, retry, height, editor }}
+      />
+    </Box>
+  );
+}
+
+interface ChartBodyProps extends Omit<StockChartProps, 'height'> {
+  candles: ReturnType<typeof useStockCandles>;
+  near: boolean;
+  retry: (run: () => void) => void;
+  height: ChartHeight;
+}
+
+function ChartBody({ stock, candles, near, retry, height, editor }: ChartBodyProps) {
+  const { series, state, failedSide } = candles;
+  const handleRef = useRef<ChartHandle>(null);
+  const look = useChartLook(candles);
+  const interval = chartInterval(stock);
+  const stage = { stock, candles, near, look, retry, handleRef, editor };
+  // 종목을 정하기 전에는 차트에 딸린 것 없이 이유만 보인다.
+  if (editor && hasNoChart(state)) return <Stage {...stage} height={{ xs: 240, md: 280 }} />;
+
+  return (
+    <>
       <ChartHead
-        interval={chartInterval(stock)}
+        // 도구가 있으면 눌린 버튼이 봉의 이름을 대신한다.
+        title={editor ? null : INTERVAL_NAMES[interval]}
+        interval={interval}
         candle={series ? (look.hovered ?? look.view?.last) : undefined}
         disabled={!series}
         onPan={(direction) => {
@@ -45,15 +99,17 @@ export function StockChart({ stock }: { stock: JournalStock }) {
           handleRef.current?.zoom(factor);
         }}
       />
-      <Stage {...{ stock, candles, near, look, retry, handleRef }} />
+      <Stage {...stage} height={height} />
       <ChartFoot
+        framed={Boolean(editor)}
+        status={editor?.status ?? null}
         notices={series ? chartNotices(series, stock, look) : []}
         failedSide={failedSide && failedSide.name}
         onRetry={() => failedSide && retry(failedSide.load)}
         series={series}
       />
       {series && <SpokenText stock={stock} series={series} look={look} />}
-    </Box>
+    </>
   );
 }
 
@@ -103,17 +159,13 @@ function useChartLook({ series, loadMore }: ReturnType<typeof useStockCandles>) 
   };
 }
 
-interface StageProps {
-  stock: JournalStock;
-  candles: ReturnType<typeof useStockCandles>;
-  near: boolean;
+interface StageProps extends ChartBodyProps {
   look: ReturnType<typeof useChartLook>;
-  retry: (run: () => void) => void;
   handleRef: Ref<ChartHandle>;
 }
 
-/** 차트나 차트를 보이지 못하는 이유. 어느 쪽이든 높이가 같다. */
-function Stage({ stock, candles, near, look, retry, handleRef }: StageProps) {
+/** 차트나 차트를 보이지 못하는 이유. 봉을 불러오는 동안에도 높이가 같다. */
+function Stage({ stock, candles, near, look, retry, handleRef, height, editor }: StageProps) {
   const { series, state, Chart } = candles;
   const message = (shown: Exclude<typeof state, 'ready'>, run: () => void) => (
     <ChartMessage
@@ -121,13 +173,11 @@ function Stage({ stock, candles, near, look, retry, handleRef }: StageProps) {
       interval={chartInterval(stock)}
       hasLines={stock.chart_lines.length > 0}
       onRetry={() => retry(run)}
+      onShowDaily={editor && (() => retry(editor.showDaily))}
     />
   );
   return (
-    <Box
-      sx={{ position: 'relative', height: { xs: 280, md: 340 } }}
-      onPointerDown={look.startDrag}
-    >
+    <Box sx={{ position: 'relative', height }} onPointerDown={look.startDrag}>
       {state !== 'ready' && message(state, candles.retry)}
       {/* 멀어지면 캔버스만 없앤다. 봉과 보던 구간은 남아 있어 돌아오면 그대로 그린다. */}
       {series && near && Chart && (

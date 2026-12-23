@@ -10,6 +10,7 @@ import {
   type Journal,
   type JournalFieldName,
   type JournalFormValues,
+  type JournalStock,
   journalFieldNames,
   journalFormSchema,
   rejectionSchema,
@@ -31,6 +32,8 @@ export interface JournalFormOptions {
   edit?: {
     /** 상세의 주소 */
     detail: string;
+    /** 폼을 열 때 받은 종목 */
+    stocks: JournalStock[];
     /** 입력을 버리고 최신 내용으로 폼을 새로 연다. */
     loadLatest: () => Promise<void>;
     /** 바꾼 것 없이 저장을 눌렀다. 보내면 작성일시만 바뀌므로 보내지 않는다. */

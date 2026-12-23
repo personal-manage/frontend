@@ -3,46 +3,70 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import type { ReactNode } from 'react';
-import { type Control, useWatch } from 'react-hook-form';
-import type { JournalFormValues } from '../schema';
+import { type FocusEvent, type ReactNode, type Ref, useImperativeHandle } from 'react';
+import { type Control, type UseFormReturn, useWatch } from 'react-hook-form';
+import type { JournalFormValues, JournalStock } from '../schema';
+import { ChartEditor } from './ChartEditor';
 import { MistakeTypesField, PlanField } from './ChoiceFields';
 import { railColumns, sevenColumns } from './columns';
+import { ConfirmDialog } from './ConfirmDialog';
 import { ContentField } from './ContentField';
 import { DateTimeField } from './DateTimeField';
 import { ErrorMessage } from './ErrorMessage';
 import { NumberField } from './NumberField';
+import { useChartStock } from './useChartStock';
 import { useFieldError } from './useFieldError';
-import { useReceivedStock } from './useReceivedStock';
+import type { StockHandle } from './useStockSections';
 
 interface StockFieldsProps {
   index: number;
   stockCount: number;
   onRemove: () => void;
-  control: Control<JournalFormValues>;
+  form: UseFormReturn<JournalFormValues>;
+  /** 수정할 때 받은 종목 */
+  saved: JournalStock[];
+  /** 폼을 연 뒤에 받은 종목의 1년이 지났다. */
+  onExpire: (stock: JournalStock) => void;
+  ref: Ref<StockHandle>;
 }
 
-/** 종목 하나의 입력란. 제목 줄, 거래 정보, 내 기록 순서다. */
+/** 종목 하나의 입력란. 제목 줄, 차트, 거래 정보, 내 기록 순서다. */
 export function StockFields(props: StockFieldsProps) {
-  const { index, control } = props;
+  const { index, stockCount, onRemove, form, saved, onExpire, ref } = props;
+  const { control } = form;
+  const { stock, stockName, leave, leaveTimes, codeDialog } = useChartStock({ index, form, saved });
+  useImperativeHandle(ref, () => ({ leave }));
   return (
-    <Box
-      component="section"
-      aria-label={`종목 ${index + 1}`}
-      sx={{ pt: 2.5, pb: 3.5, borderTop: 1, borderColor: 'text.primary' }}
-    >
-      <StockHeader {...props} />
-      <Part title="거래 정보">
-        <TradeFields index={index} control={control} />
-      </Part>
-      <Part title="내 기록">
-        <NoteFields index={index} control={control} />
-      </Part>
-    </Box>
+    <>
+      <Box
+        component="section"
+        aria-label={`종목 ${index + 1}`}
+        tabIndex={-1}
+        sx={{ pt: 2.5, pb: 3.5, borderTop: 1, borderColor: 'text.primary' }}
+      >
+        <StockHeader {...{ index, stockCount, onRemove, control, stockName }} onLeave={leave} />
+        <ChartEditor {...{ index, form, stock, saved, onExpire }} />
+        <Part title="거래 정보" onBlur={leaveTimes}>
+          <TradeFields index={index} control={control} />
+        </Part>
+        <Part title="내 기록">
+          <NoteFields index={index} control={control} />
+        </Part>
+      </Box>
+      <ConfirmDialog {...codeDialog} />
+    </>
   );
 }
 
-function StockHeader(props: StockFieldsProps) {
+interface StockHeaderProps extends Pick<StockFieldsProps, 'index' | 'stockCount' | 'onRemove'> {
+  control: Control<JournalFormValues>;
+  /** 찾은 이름. 찾지 못했으면 null, 아직 모르면 undefined다. */
+  stockName: string | null | undefined;
+  /** 종목코드를 다 넣었다. */
+  onLeave: () => void;
+}
+
+function StockHeader(props: StockHeaderProps) {
   const { index, stockCount, onRemove, control } = props;
   const code = useWatch({ control, name: `stocks.${index}.stock_code` }).trim();
   const only = stockCount === 1;
@@ -83,12 +107,14 @@ function StockHeader(props: StockFieldsProps) {
   );
 }
 
-function CodeField({ index, stockCount, control }: StockFieldsProps) {
+function CodeField({ index, stockCount, control, stockName, onLeave }: StockHeaderProps) {
   const name = `stocks.${index}.stock_code` as const;
   const error = useFieldError(control, name);
   // 같은 코드인지는 다른 종목의 코드에도 달려 있어 함께 다시 검사한다.
   const others = Array.from({ length: stockCount }, (_, i) => `stocks.${i}.stock_code` as const);
-  const stockName = useReceivedStock(control, index)?.stock_name;
+  const { onBlur, ...input } = control.register(name, {
+    deps: others.filter((other) => other !== name),
+  });
 
   return (
     <TextField
@@ -96,19 +122,13 @@ function CodeField({ index, stockCount, control }: StockFieldsProps) {
       label="종목코드"
       required
       autoComplete="off"
-      {...control.register(name, { deps: others.filter((other) => other !== name) })}
+      {...input}
+      onBlur={(event) => {
+        void onBlur(event);
+        onLeave();
+      }}
       error={Boolean(error)}
-      helperText={
-        error ? (
-          <ErrorMessage text={error.message} />
-        ) : (
-          stockName && (
-            <Box component="span" sx={{ typography: 'body1', fontWeight: 500, color: 'text.primary' }}>
-              {stockName}
-            </Box>
-          )
-        )
-      }
+      helperText={error ? <ErrorMessage text={error.message} /> : nameHelp(stockName)}
       sx={{
         order: { xs: 1, md: 0 },
         flex: { xs: '1 0 100%', md: 1 },
@@ -124,7 +144,17 @@ function CodeField({ index, stockCount, control }: StockFieldsProps) {
   );
 }
 
-type PartProps = Pick<StockFieldsProps, 'index' | 'control'>;
+function nameHelp(stockName: StockHeaderProps['stockName']) {
+  if (stockName === null) return '종목명을 찾지 못했습니다';
+  if (!stockName) return undefined;
+  return (
+    <Box component="span" sx={{ typography: 'body1', fontWeight: 500, color: 'text.primary' }}>
+      {stockName}
+    </Box>
+  );
+}
+
+type PartProps = Pick<StockHeaderProps, 'index' | 'control'>;
 
 const price = { unit: '원', inputMode: 'decimal' } as const;
 
@@ -204,9 +234,16 @@ function NoteFields({ index, control }: PartProps) {
   );
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+interface PartFrameProps {
+  title: string;
+  children: ReactNode;
+  onBlur?: (event: FocusEvent) => void;
+}
+
+function Part({ title, children, onBlur }: PartFrameProps) {
   return (
     <Box
+      onBlur={onBlur}
       sx={{
         // 입력란은 넓은 자리가 필요해, 상세보다 넓은 폭에서부터 이름을 위로 올린다.
         ...railColumns,

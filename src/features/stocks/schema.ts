@@ -56,12 +56,22 @@ const journalStockSchema = z.object({
 });
 export type JournalStock = z.infer<typeof journalStockSchema>;
 
+/** 매수와 매도 시각. 작성하는 중이면 매수일시도 아직 없을 수 있다. */
+export interface TradeTimes {
+  bought_at: string | null;
+  sold_at: string | null;
+}
+
+/** 차트가 종목에서 쓰는 값. 상세에서는 받은 종목을, 폼에서는 입력한 것을 모아 넘긴다. */
+export type ChartStock = TradeTimes &
+  Pick<JournalStock, 'stock_code' | 'stock_name' | 'chart_interval' | 'chart_lines'>;
+
 /** 차트에 보일 봉. 고르지 않았으면 당일 매매는 5분, 그 밖과 보유 중은 일봉이다. */
-export function chartInterval(stock: JournalStock): ChartInterval {
+export function chartInterval(stock: ChartStock): ChartInterval {
   const { chart_interval: chosen, bought_at: bought, sold_at: sold } = stock;
   if (chosen) return chosen;
   const day = (time: string) => startOfKoreanDay(toSeconds(time));
-  return sold && day(bought) === day(sold) ? '5m' : '1d';
+  return bought && sold && day(bought) === day(sold) ? '5m' : '1d';
 }
 
 const edgeSchema = z.enum(['more', 'gap', 'end']);
@@ -69,6 +79,7 @@ const edgeSchema = z.enum(['more', 'gap', 'end']);
 /** 봉 조회의 응답. 봉의 시각은 초로 바꾼다. 순서가 틀린 봉은 차트가 그리다 멈추므로 거부한다. */
 export const candlesSchema = (interval: ChartInterval) =>
   z.object({
+    stock_name: z.string().nullable(),
     candles: z
       .array(
         z.object({
@@ -100,7 +111,7 @@ export const listAddress = (state: unknown) => ({
 });
 
 /** 종목 이름(코드). 이름을 모르면 코드만 쓴다. */
-export const stockTitle = ({ stock_name: name, stock_code: code }: JournalStock) =>
+export const stockTitle = ({ stock_name: name, stock_code: code }: ChartStock) =>
   name ? `${name} (${code})` : code;
 
 export const journalSchema = z.object({
@@ -174,6 +185,10 @@ const stockFormSchema = z
     realized_pnl: z.string(),
     plan_followed: z.boolean().nullable(),
     mistake_type_codes: z.array(z.string()),
+    chart_interval: chartIntervalSchema.nullable(),
+    chart_lines: z.array(chartLineSchema),
+    /** 봉과 선을 바꿀 수 있는지. 서버가 정한 값이며 보내지 않는다. */
+    chart_editable: z.boolean(),
   })
   .superRefine((stock, context) => {
     const shown = stock.received && toStockForm(stock.received);
@@ -224,6 +239,9 @@ export const EMPTY_STOCK: StockFormValues = {
   realized_pnl: '',
   plan_followed: null,
   mistake_type_codes: [],
+  chart_interval: null,
+  chart_lines: [],
+  chart_editable: true,
 };
 export const EMPTY_JOURNAL: JournalFormValues = { title: '', content: '', stocks: [EMPTY_STOCK] };
 
@@ -243,6 +261,9 @@ const toStockForm = (stock: JournalStock): StockFormValues => ({
   realized_pnl: toNumberInput(stock.realized_pnl),
   plan_followed: stock.plan_followed,
   mistake_type_codes: stock.mistake_type_codes,
+  chart_interval: stock.chart_interval,
+  chart_lines: stock.chart_lines,
+  chart_editable: stock.chart_editable,
 });
 
 /** 받은 일지를 수정 폼의 처음 값으로 바꾼다. */
@@ -268,6 +289,16 @@ function untouched(stock: StockFormValues): Partial<JournalStock> {
   return Object.fromEntries(same.map((field) => [field, received[field]]));
 }
 
+/** 폼의 매수와 매도 시각. 덜 넣은 것과 매수보다 빠른 매도는 뺀다. */
+export function tradeTimes(stock: StockFormValues): TradeTimes {
+  const kept = untouched(stock);
+  const read = (field: 'bought_at' | 'sold_at') =>
+    isDateTime(stock[field]) ? (kept[field] ?? toOffsetTime(stock[field])) : null;
+  const bought = read('bought_at');
+  const isOrdered = bought !== null && stock.sold_at >= stock.bought_at;
+  return { bought_at: bought, sold_at: isOrdered ? read('sold_at') : null };
+}
+
 const toWriting = (text: string) => (text.trim() ? text : null);
 const toNumber = (text: string) => toPlainNumber(text) || null;
 
@@ -275,10 +306,8 @@ const toNumber = (text: string) => toPlainNumber(text) || null;
 export const isSameCode = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
-function toStockBody(stock: StockFormValues, saved: JournalStock[] = []) {
+function toStockBody(stock: StockFormValues) {
   const kept = untouched(stock);
-  // 폼에서 고칠 수 없는 값이다. 뺐다가 다시 넣은 종목에도 되살아나게 종목코드로 찾는다.
-  const chart = saved.find((other) => isSameCode(other.stock_code, stock.stock_code));
   const boughtAt = kept.bought_at ?? toOffsetTime(stock.bought_at);
   const soldAt = stock.sold_at ? toOffsetTime(stock.sold_at) : null;
   return {
@@ -293,8 +322,8 @@ function toStockBody(stock: StockFormValues, saved: JournalStock[] = []) {
     realized_pnl: toNumber(stock.realized_pnl),
     plan_followed: stock.plan_followed,
     mistake_type_codes: stock.mistake_type_codes,
-    chart_interval: chart?.chart_interval ?? null,
-    chart_lines: chart?.chart_lines ?? [],
+    chart_interval: stock.chart_interval,
+    chart_lines: stock.chart_lines,
     ...kept,
   };
 }
@@ -306,11 +335,11 @@ export function toJournalBody({ title, content, stocks }: JournalFormValues, rec
     title,
     currency_code: 'KRW',
     content: same ? received.content : toWriting(content),
-    stocks: stocks.map((stock) => toStockBody(stock, received?.stocks)),
+    stocks: stocks.map(toStockBody),
   };
 }
 
-// 화면에 놓인 순서. 첫 오류를 이 순서로 찾는다.
+/** 글자로 견줄 수 있는 입력란. 봉과 선은 따로 다룬다. */
 export const STOCK_FIELDS = [
   'stock_code',
   'bought_at',
@@ -324,12 +353,20 @@ export const STOCK_FIELDS = [
   'mistake_type_codes',
 ] as const satisfies (keyof StockFormValues)[];
 
+// 화면에 놓인 순서. 첫 오류를 이 순서로 찾는다.
+const ERROR_FIELDS = [
+  'stock_code' as const,
+  'chart_editable' as const,
+  'chart_interval' as const,
+  ...STOCK_FIELDS.filter((field) => field !== 'stock_code'),
+];
+
 /** 폼에 있는 모든 입력란의 이름을 화면에 놓인 순서로. 서버가 보내는 오류의 위치와 같다. */
 export const journalFieldNames = (stockCount: number) => [
   'title' as const,
   'content' as const,
   ...Array.from({ length: stockCount }, (_, index) =>
-    STOCK_FIELDS.map((field) => `stocks.${index}.${field}` as const),
+    ERROR_FIELDS.map((field) => `stocks.${index}.${field}` as const),
   ).flat(),
 ];
 export type JournalFieldName = ReturnType<typeof journalFieldNames>[number];

@@ -7,9 +7,10 @@ import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import { formatAmount } from '@/shared/lib/money';
 import type { Candle, ChartInterval } from '../schema';
-import { candleTime, INTERVAL_NAMES } from './candles';
+import { candleTime } from './candles';
 
 interface ChartHeadProps {
+  title: string | null;
   interval: ChartInterval;
   /** 값을 보일 봉 */
   candle: Candle | undefined;
@@ -19,7 +20,8 @@ interface ChartHeadProps {
 }
 
 /** 봉 이름, 봉 하나의 값, 이동과 확대 버튼. */
-export function ChartHead({ interval, candle, disabled, onPan, onZoom }: ChartHeadProps) {
+export function ChartHead(props: ChartHeadProps) {
+  const { title, interval, candle, disabled, onPan, onZoom } = props;
   const buttons = [
     { name: '이전으로 이동', icon: <LeftIcon />, run: () => onPan(-1) },
     { name: '이후로 이동', icon: <RightIcon />, run: () => onPan(1) },
@@ -27,10 +29,21 @@ export function ChartHead({ interval, candle, disabled, onPan, onZoom }: ChartHe
     { name: '확대', icon: <AddIcon />, run: () => onZoom(0.7) },
   ];
   return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.5 }}>
-      <Typography variant="body2" component="strong" sx={{ fontWeight: 600 }}>
-        {INTERVAL_NAMES[interval]}
-      </Typography>
+    <Box
+      sx={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        columnGap: 1.5,
+        // 도구가 있는 틀 안에서는 테두리에 붙지 않게 한다.
+        ...(title === null && { pl: { xs: 1, md: 1.5 }, pr: { xs: 0.5, md: 0.75 } }),
+      }}
+    >
+      {title && (
+        <Typography variant="body2" component="strong" sx={{ fontWeight: 600 }}>
+          {title}
+        </Typography>
+      )}
       <Box
         sx={{
           // 좁은 화면에서는 아래로 내리고, 값이 바뀌어도 차트가 밀리지 않게 두 줄을 비워 둔다.
@@ -65,7 +78,7 @@ function CandleValues({ interval, candle }: { interval: ChartInterval; candle: C
       sx={{
         display: 'flex',
         flexWrap: 'wrap',
-        columnGap: 1.75,
+        columnGap: { xs: 1.25, md: 1.75 },
         typography: 'caption',
         color: 'text.secondary',
         fontVariantNumeric: 'tabular-nums',
