@@ -11,6 +11,7 @@ import Typography from '@mui/material/Typography';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { queryClient } from '@/shared/api/queryClient';
 import { formatDateTime } from '@/shared/lib/date';
 import { formatPnl } from '@/shared/lib/money';
 import { Page } from '@/shared/ui/Page';
@@ -37,14 +38,16 @@ export function JournalListPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { filter, page } = readJournalSearch(searchParams);
-  const { data, refetch } = useSuspenseQuery(journalListQuery({ filter, page }));
+  const query = journalListQuery({ filter, page });
+  const { data } = useSuspenseQuery(query);
   const pageCount = Math.ceil(data.total_count / PAGE_SIZE);
 
   const search = (next: JournalFilter) => {
     const url = listUrl(next);
-    // 같은 조건이면 이동해도 받아 둔 목록이 그대로 나오므로 직접 다시 조회한다.
-    if (url === listUrl(filter, page)) void refetch();
-    else void navigate(url);
+    const same = url === listUrl(filter, page);
+    // 같은 조건이면 받아 둔 목록을 버려, loader가 다시 조회하고 진행과 실패를 알리게 한다.
+    if (same) queryClient.removeQueries({ queryKey: query.queryKey, exact: true });
+    void navigate(url, { replace: same });
   };
 
   return (

@@ -126,14 +126,42 @@ test('조건을 요청과 주소에 담고 새로고침과 뒤로 가기에서 �
   await expect(page).toHaveURL(LIST);
 });
 
-test('같은 조건으로 조회하면 다시 불러온다', async ({ page }) => {
-  let count = 0;
-  await mockList(page, () => ({ items: many(++count), total_count: count }));
-  await page.goto(LIST);
-  await expect(rows(page)).toHaveCount(1);
-  await page.getByRole('button', { name: '조회' }).click();
-  await expect(rows(page)).toHaveCount(2);
-});
+for (const from of ['', '?title=a', '#s1']) {
+  test(`같은 조건으로 조회하면 다시 불러오고 진행과 실패를 알린다: 주소 끝 "${from}"`, async ({
+    page,
+  }) => {
+    let count = 1;
+    let broken = false;
+    let release = () => {};
+    let gate = Promise.resolve();
+    const sent = await mockList(page, async (_, route) => {
+      await gate;
+      if (!broken) return { items: many(count), total_count: count };
+      await route.fulfill({ status: 500, json: { code: 'X', message: '서버 원문' } });
+    });
+    const progress = page.getByRole('progressbar', { name: '불러오는 중' });
+    const search = page.getByRole('button', { name: '조회' });
+    await page.goto(LIST + from);
+    await expect(rows(page)).toHaveCount(1);
+
+    count = 2;
+    gate = new Promise((resolve) => (release = resolve));
+    await search.click();
+    await expect(progress).toBeVisible();
+    await expect(rows(page)).toHaveCount(1);
+    release();
+    await expect(rows(page)).toHaveCount(2);
+    await expect(progress).toBeHidden();
+    expect(sent).toHaveLength(2);
+
+    broken = true;
+    await search.click();
+    await expect(heading(page, '화면을 불러오지 못했습니다')).toBeVisible();
+    broken = false;
+    await page.getByRole('button', { name: '다시 시도' }).click();
+    await expect(rows(page)).toHaveCount(2);
+  });
+}
 
 test('날짜를 덜 넣거나 끝일이 빠르면 조회하지 않고 알린다', async ({ page }) => {
   const sent = await mockList(page, () => ({ items: many(1), total_count: 1 }));
