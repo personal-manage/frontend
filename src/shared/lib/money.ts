@@ -4,6 +4,17 @@ import { z } from 'zod';
 export const decimalSchema = z.templateLiteral([z.number()]);
 export type Decimal = z.infer<typeof decimalSchema>;
 
+/**
+ * 입력한 글자에서 앞뒤 공백, 천 단위 쉼표, 앞자리 0을 뺀다. 예: ` 10,000 ` → `10000`
+ * 숫자로 읽을 수 없는 글자는 그대로 두어 스키마가 거부하게 한다.
+ */
+export function toPlainNumber(text: string): string {
+  const trimmed = text.trim();
+  const grouped = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(trimmed);
+  const plain = grouped ? trimmed.replaceAll(',', '') : trimmed;
+  return plain.replace(/^(-?)0+(?=\d)/, '$1').replace(/^-0$/, '0');
+}
+
 const signed = new Intl.NumberFormat('ko-KR', {
   signDisplay: 'exceptZero',
   maximumFractionDigits: 4,

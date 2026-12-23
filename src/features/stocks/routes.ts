@@ -3,6 +3,7 @@ import { queryClient } from '@/shared/api/queryClient';
 import { journalListQuery, journalQuery } from './api';
 import { JournalDetailPage } from './JournalDetailPage';
 import { JournalListPage } from './JournalListPage';
+import { JournalNewPage } from './JournalNewPage';
 import { readJournalSearch } from './schema';
 
 export const stocksRoutes: RouteObject[] = [
@@ -15,6 +16,7 @@ export const stocksRoutes: RouteObject[] = [
     },
     Component: JournalListPage,
   },
+  { path: 'stocks/journals/new', Component: JournalNewPage },
   {
     path: 'stocks/journals/:journalId',
     loader: async ({ params: { journalId = '' } }) => {

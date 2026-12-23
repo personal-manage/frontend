@@ -1,16 +1,12 @@
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import MuiLink from '@mui/material/Link';
-import Pagination from '@mui/material/Pagination';
-import PaginationItem from '@mui/material/PaginationItem';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import type { Theme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -19,7 +15,9 @@ import { formatDateTime } from '@/shared/lib/date';
 import { Page } from '@/shared/ui/Page';
 import { journalListQuery, PAGE_SIZE } from './api';
 import { JournalFilterForm } from './components/JournalFilterForm';
+import { ListFooter } from './components/ListFooter';
 import { Pnl } from './components/Pnl';
+import { WriteButton } from './components/WriteButton';
 import {
   EMPTY_FILTER,
   filledFilter,
@@ -37,14 +35,14 @@ const listUrl = (filter: JournalFilter, page = 1) => {
   return search ? `/stocks/journals?${search}` : '/stocks/journals';
 };
 
+const isFiltered = (filter: JournalFilter) => Object.keys(filledFilter(filter)).length > 0;
+
 export function JournalListPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { filter, page } = readJournalSearch(searchParams);
   const query = journalListQuery({ filter, page });
   const { data } = useSuspenseQuery(query);
-  const pageCount = Math.ceil(data.total_count / PAGE_SIZE);
-  const narrow = useMediaQuery<Theme>((theme) => theme.breakpoints.down('md'));
 
   const search = (next: JournalFilter) => {
     const url = listUrl(next);
@@ -58,17 +56,12 @@ export function JournalListPage() {
     <Page
       title="매매일지"
       footer={
-        data.items.length > 0 &&
-        pageCount > 1 && (
-          <Pagination
-            count={pageCount}
+        // 일지가 하나도 없으면 빈 화면 안에 "일지 쓰기"가 있다.
+        (data.total_count > 0 || isFiltered(filter)) && (
+          <ListFooter
             page={page}
-            // 좁은 화면에서도 한 줄에 들어가게 지금 쪽 둘레만 보인다.
-            {...(narrow && { siblingCount: 0, boundaryCount: 0 })}
-            sx={{ ml: { xs: -1.25, md: 0 } }}
-            renderItem={(item) => (
-              <PaginationItem {...item} component={Link} to={listUrl(filter, item.page ?? 1)} />
-            )}
+            pageCount={data.items.length > 0 ? Math.ceil(data.total_count / PAGE_SIZE) : 0}
+            pageUrl={(next) => listUrl(filter, next)}
           />
         )
       }
@@ -199,8 +192,6 @@ function WrittenAt({ time }: { time: string }) {
 }
 
 function EmptyList({ filter, totalCount }: { filter: JournalFilter; totalCount: number }) {
-  const filtered = Object.keys(filledFilter(filter)).length > 0;
-
   if (totalCount > 0) {
     return (
       <EmptyState
@@ -214,7 +205,7 @@ function EmptyList({ filter, totalCount }: { filter: JournalFilter; totalCount: 
       />
     );
   }
-  if (filtered) {
+  if (isFiltered(filter)) {
     return (
       <EmptyState
         title="조건에 맞는 매매일지가 없습니다"
@@ -231,6 +222,7 @@ function EmptyList({ filter, totalCount }: { filter: JournalFilter; totalCount: 
     <EmptyState
       title="아직 작성한 매매일지가 없습니다"
       text="매매한 종목과 이유를 적어 두면 나중에 결과와 함께 다시 볼 수 있습니다."
+      action={<WriteButton />}
     />
   );
 }
@@ -242,7 +234,7 @@ function EmptyState({
 }: {
   title: string;
   text: string;
-  action?: ReactNode;
+  action: ReactNode;
 }) {
   return (
     <Box sx={{ px: 2, py: 3.5, textAlign: 'center' }}>
