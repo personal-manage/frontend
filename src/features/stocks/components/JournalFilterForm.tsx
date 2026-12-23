@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import CalendarIcon from '@mui/icons-material/CalendarTodayOutlined';
-import ErrorIcon from '@mui/icons-material/ErrorOutlineOutlined';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
@@ -12,6 +11,7 @@ import { useLocation } from 'react-router';
 import { z } from 'zod';
 import { toDate, toDateString } from '@/shared/lib/date';
 import { EMPTY_FILTER, type JournalFilter, journalFilterSchema } from '../schema';
+import { ErrorMessage } from './ErrorMessage';
 
 // 화면에는 보이지 않고 이름으로만 읽힌다.
 const visuallyHidden = {
@@ -160,12 +160,7 @@ function DateField({ name, label, control }: DateFieldProps) {
         textField: {
           onBlur,
           error: Boolean(error),
-          helperText: error && (
-            <>
-              <ErrorIcon fontSize="small" />
-              {error.message}
-            </>
-          ),
+          helperText: error && <ErrorMessage text={error.message} />,
           // 150px보다 좁으면 날짜의 끝이 잘리므로 끝일을 다음 줄로 내린다.
           sx: { width: { md: 159 }, flex: { xs: 1, md: 'none' }, minWidth: 150 },
           // 보이는 이름은 두 입력란 위의 "작성일" 하나다.

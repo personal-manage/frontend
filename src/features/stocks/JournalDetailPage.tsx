@@ -5,7 +5,6 @@ import MuiLink from '@mui/material/Link';
 import Typography from '@mui/material/Typography';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link, type To, useLocation, useParams } from 'react-router';
-import { z } from 'zod';
 import { formatDateTime } from '@/shared/lib/date';
 import { Page } from '@/shared/ui/Page';
 import { journalQuery } from './api';
@@ -13,16 +12,12 @@ import { railColumns, sevenColumns } from './components/columns';
 import { JournalStats } from './components/JournalStats';
 import { Facts, Section } from './components/Section';
 import { StockSection, WrittenText } from './components/StockSection';
-import { type Journal, stockTitle, writtenAt } from './schema';
-
-// 목록에서 왔으면 그때의 조회 조건이 있다.
-const stateSchema = z.object({ listSearch: z.string() }).catch({ listSearch: '' });
+import { type Journal, listAddress, stockTitle, writtenAt } from './schema';
 
 export function JournalDetailPage() {
   const { journalId = '' } = useParams();
   const { data: journal } = useSuspenseQuery(journalQuery(journalId));
-  const { listSearch } = stateSchema.parse(useLocation().state);
-  const list = { pathname: '/stocks/journals', search: listSearch };
+  const list = listAddress(useLocation().state);
 
   if (!journal) {
     return (

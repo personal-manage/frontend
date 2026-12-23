@@ -1,18 +1,21 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
 import {
   filledFilter,
   type JournalFilter,
+  type JournalFormValues,
   journalListSchema,
   journalSchema,
   mistakeTypesSchema,
+  toJournalBody,
 } from './schema';
 
 export const PAGE_SIZE = 20;
 
+const journalLists = ['stocks', 'journals', 'list'] as const;
 const keys = {
-  journalList: (filter: JournalFilter, page: number) =>
-    ['stocks', 'journals', 'list', filter, page] as const,
+  journalLists,
+  journalList: (filter: JournalFilter, page: number) => [...journalLists, filter, page] as const,
   journal: (journalId: string) => ['stocks', 'journals', 'detail', journalId] as const,
   mistakeTypes: ['stocks', 'mistake-types'] as const,
 };
@@ -40,6 +43,29 @@ export const journalQuery = (journalId: string) =>
       return status === 404 ? null : journalSchema.parse(data);
     },
   });
+
+/** 새 일지를 저장한다. 저장 중에 화면을 떠나도 목록은 새로 조회된다. */
+export function useCreateJournal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    // 연결이 끊겼을 때 기다렸다 보내지 않고 바로 실패를 알린다.
+    networkMode: 'always',
+    mutationFn: async (values: JournalFormValues) => {
+      const { data } = await http.post<unknown>('/stocks/journals', toJournalBody(values));
+      return journalSchema.parse(data);
+    },
+    onSuccess: (journal) => {
+      queryClient.setQueryData(journalQuery(journal.journal_id).queryKey, journal);
+    },
+    // 실패로 보여도 저장됐을 수 있으므로 늘 버린다.
+    onSettled: () => {
+      const lists = { queryKey: keys.journalLists };
+      // 무효로 표시만 하면 loader가 예전 목록을 먼저 보인다. 지금 보이는 목록만 다시 조회한다.
+      queryClient.removeQueries({ ...lists, type: 'inactive' });
+      void queryClient.invalidateQueries(lists);
+    },
+  });
+}
 
 export const mistakeTypesQuery = queryOptions({
   queryKey: keys.mistakeTypes,

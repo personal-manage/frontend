@@ -1,0 +1,98 @@
+import AddIcon from '@mui/icons-material/Add';
+import Button from '@mui/material/Button';
+import TextField from '@mui/material/TextField';
+import type { Control } from 'react-hook-form';
+import { Link, type To } from 'react-router';
+import { Page } from '@/shared/ui/Page';
+import { ConfirmDialog } from './components/ConfirmDialog';
+import { ContentField } from './components/ContentField';
+import { ErrorMessage } from './components/ErrorMessage';
+import { ErrorCount, FailureAlert } from './components/SaveNotices';
+import { Section } from './components/Section';
+import { StockFields } from './components/StockFields';
+import { useFieldError } from './components/useFieldError';
+import {
+  invalidFields,
+  type JournalFormOptions,
+  useJournalForm,
+} from './components/useJournalForm';
+import { useStockList } from './components/useStockList';
+import type { JournalFormValues } from './schema';
+
+interface JournalFormProps extends JournalFormOptions {
+  title: string;
+  cancelTo: To;
+}
+
+export function JournalForm({ title, cancelTo, ...options }: JournalFormProps) {
+  const { form, formRef, alertRef, saving, failure, guard, onSubmit } = useJournalForm(options);
+  const { fields, add, askRemove, removeDialog } = useStockList(form);
+  const { control, formState } = form;
+
+  return (
+    <form noValidate ref={formRef} onSubmit={onSubmit}>
+      <Page
+        title={title}
+        actions={
+          <>
+            <ErrorCount count={invalidFields(formState, fields.length).length} />
+            <Button color="inherit" component={Link} to={cancelTo}>
+              취소
+            </Button>
+            <Button type="submit" variant="contained" loading={saving} loadingPosition="start">
+              {saving ? '저장 중' : '저장'}
+            </Button>
+          </>
+        }
+      >
+        {/* 저장하는 동안 종목이 늘거나 줄면 서버가 보낸 오류의 순서가 다른 종목을 가리킨다. */}
+        <div inert={saving}>
+          {failure && <FailureAlert failure={failure} ref={alertRef} />}
+          <JournalFields control={control} />
+          {fields.map(({ id }, index) => (
+            <StockFields
+              key={id}
+              index={index}
+              stockCount={fields.length}
+              onRemove={() => askRemove(index)}
+              control={control}
+            />
+          ))}
+          <Button variant="outlined" startIcon={<AddIcon />} onClick={add}>
+            종목 추가
+          </Button>
+        </div>
+      </Page>
+      <ConfirmDialog {...removeDialog} />
+      <ConfirmDialog {...guard.dialog(saving)} />
+    </form>
+  );
+}
+
+function JournalFields({ control }: { control: Control<JournalFormValues> }) {
+  const error = useFieldError(control, 'title');
+  return (
+    <Section
+      title="일지"
+      sx={{
+        pt: { xs: 0, md: 3 },
+        borderTopWidth: { xs: 0, md: 1 },
+        borderColor: 'text.primary',
+        '& > div': { maxWidth: 'calc(46em + 26px)' },
+      }}
+    >
+      <TextField
+        id="title"
+        label="제목"
+        required
+        fullWidth
+        autoComplete="off"
+        {...control.register('title')}
+        error={Boolean(error)}
+        helperText={error && <ErrorMessage text={error.message} />}
+        sx={{ mb: 2 }}
+      />
+      <ContentField name="content" label="전체 글" topHeading={3} control={control} />
+    </Section>
+  );
+}
