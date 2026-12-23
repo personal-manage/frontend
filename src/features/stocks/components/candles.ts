@@ -7,7 +7,7 @@ import {
 } from '@/shared/lib/date';
 import { formatAmount, formatPrice } from '@/shared/lib/money';
 import type { CandleSeries } from '../api';
-import type { Candle, ChartInterval, ChartLine, JournalStock } from '../schema';
+import type { Candle, ChartInterval, ChartLine, ChartStock, TradeTimes } from '../schema';
 
 export const INTERVAL_NAMES: Record<ChartInterval, string> = {
   '5m': '5분봉',
@@ -193,7 +193,7 @@ export function describeChart({ interval, candles }: CandleSeries, name: string,
 }
 
 /** 캔버스에만 그려져 읽을 수 없는 매수·매도 표시와 선을 글로 적는다. */
-export function describeMarks(series: CandleSeries, stock: JournalStock): string[] {
+export function describeMarks(series: CandleSeries, stock: ChartStock): string[] {
   const { interval, candles } = series;
   const trades = tradeCandles(series, stock).map(({ name, found }) => {
     const candle = typeof found === 'number' ? candles[found] : undefined;
@@ -220,7 +220,7 @@ interface ChartLook {
 /** 차트에 보이지 않는 것이 있으면 그 이유. */
 export function chartNotices(
   series: CandleSeries,
-  stock: JournalStock,
+  stock: ChartStock,
   { view, outside, blocked }: ChartLook,
 ) {
   const { missing } = placeLines(series, stock.chart_lines);
@@ -239,16 +239,16 @@ export function chartNotices(
     missing.before > 0 && `선 ${missing.before}개는 왼쪽으로 더 이동하면 보입니다`,
     missing.after > 0 && `선 ${missing.after}개는 오른쪽으로 더 이동하면 보입니다`,
     missing.never > 0 && `이 봉에서 표시할 수 없는 선 ${missing.never}개`,
-    outside > 0 && `선 ${outside}개는 보이는 가격 범위 밖에 있습니다`,
+    outside > 0 && `선 ${outside}개는 가격 범위 밖에 있습니다`,
   ];
   return notices.filter((notice) => notice !== false);
 }
 
 /** 매수와 매도를 표시할 봉. 보유 중이면 매수만 있다. */
-export function tradeCandles(series: CandleSeries, stock: JournalStock) {
+export function tradeCandles(series: CandleSeries, times: TradeTimes) {
   return [
-    { name: '매수' as const, time: stock.bought_at },
-    { name: '매도' as const, time: stock.sold_at },
+    { name: '매수' as const, time: times.bought_at },
+    { name: '매도' as const, time: times.sold_at },
   ].flatMap(({ name, time }) =>
     time ? [{ name, found: findCandle(series, toSeconds(time)) }] : [],
   );

@@ -15,7 +15,13 @@ import {
 import { type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef } from 'react';
 import { formatAmount } from '@/shared/lib/money';
 import type { CandleSeries } from '../api';
-import { type Candle, type ChartInterval, type JournalStock, stockTitle } from '../schema';
+import {
+  type Candle,
+  type ChartInterval,
+  type ChartStock,
+  stockTitle,
+  type TradeTimes,
+} from '../schema';
 import {
   type ChartRange,
   type ChartView,
@@ -24,6 +30,7 @@ import {
   firstRange,
   keptRange,
   pannedRange,
+  type PlacedLine,
   placeLines,
   toView,
   tradeCandles,
@@ -47,7 +54,7 @@ interface ChartEvents {
 
 interface CandleChartProps extends ChartEvents {
   series: CandleSeries;
-  stock: JournalStock;
+  stock: ChartStock;
   /** 앞서 보던 구간. 화면에서 멀어져 없앴다가 다시 그릴 때 쓴다. */
   view: ChartView | null;
   ref: Ref<ChartHandle>;
@@ -80,9 +87,14 @@ export function CandleChart(props: CandleChartProps) {
     };
   }, [theme, interval]);
 
+  // 폼에서는 다시 그릴 때마다 종목이 새 객체일 수 있어, 바뀐 것을 값마다 따로 본다.
+  const { bought_at, sold_at, chart_lines: lines } = stock;
   useEffect(() => {
-    chartRef.current?.show(series, stock, lastView());
-  }, [series, stock]);
+    chartRef.current?.show(series, { bought_at, sold_at }, lastView());
+  }, [series, bought_at, sold_at]);
+  useEffect(() => {
+    chartRef.current?.showLines(placeLines(series, lines).placed);
+  }, [series, lines]);
 
   useImperativeHandle(ref, () => ({
     pan: (direction) => chartRef.current?.move((...now) => pannedRange(...now, direction)),
@@ -121,9 +133,10 @@ function drawChart(box: HTMLElement, theme: Theme, interval: ChartInterval, even
       const range = scale.getVisibleLogicalRange();
       if (range) scale.setVisibleLogicalRange(change(range, candles.length));
     },
-    show(received: CandleSeries, stock: JournalStock, view: ChartView | null) {
+    showLines: (placed: PlacedLine[]) => lines.setLines(placed),
+    show(received: CandleSeries, times: TradeTimes, view: ChartView | null) {
       const next = received.candles;
-      const trades = tradeCandles(received, stock);
+      const trades = tradeCandles(received, times);
       const now = scale.getVisibleLogicalRange();
       const seen = now && candles[0] ? { range: now, anchor: candles[0].time } : view;
       const range =
@@ -133,7 +146,6 @@ function drawChart(box: HTMLElement, theme: Theme, interval: ChartInterval, even
       candles = next;
       series.setData(next.map((candle) => ({ ...candle, time: candle.time as UTCTimestamp })));
       markers.setMarkers(toMarkers(next, trades, text.primary));
-      lines.setLines(placeLines(received, stock.chart_lines).placed);
       scale.setVisibleLogicalRange(range);
       scale.subscribeVisibleLogicalRangeChange(report);
       report(range);

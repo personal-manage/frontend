@@ -12,7 +12,9 @@ import {
   type Candle,
   type CandlePage,
   type ChartInterval,
+  type ChartStock,
   candlesSchema,
+  chartInterval,
   filledFilter,
   type Journal,
   type JournalFilter,
@@ -80,18 +82,14 @@ const CANDLE_LIMIT = 500;
 // 매도 뒤의 움직임도 보이게 매도일시에 더하는 여유(일).
 const EXTRA_DAYS = { '5m': 3, '15m': 3, '1h': 14, '4h': 30, '1d': 90 };
 
-interface CandleTarget {
-  code: string;
-  interval: ChartInterval;
-  soldAt: string | null;
-}
-
 /**
  * 종목 하나의 봉. 움직이면 앞뒤 쪽을 이어 받는다. 과거의 봉은 바뀌지 않으므로 다시 조회하지 않는다.
  * 봉을 제공하지 않는 종목코드는 다시 시도해도 같으므로 오류로 던지지 않고 null로 돌려준다.
  */
-export const candlesQuery = ({ code, interval, soldAt }: CandleTarget) =>
-  infiniteQueryOptions({
+export const candlesQuery = (stock: ChartStock) => {
+  const { stock_code: code, sold_at: soldAt } = stock;
+  const interval = chartInterval(stock);
+  return infiniteQueryOptions({
     queryKey: keys.candles(code, interval, soldAt),
     staleTime: Infinity,
     initialPageParam: null as CandleRange | null,
@@ -111,9 +109,12 @@ export const candlesQuery = ({ code, interval, soldAt }: CandleTarget) =>
     // 밖에 둔 함수라야 봉이 그대로일 때 같은 값을 돌려주고, 차트가 봉을 다시 넣지 않는다.
     select: joinPages,
   });
+};
 
 /** 이어 붙인 봉과, 그 앞뒤에 무엇이 있는지. */
 export interface CandleSeries {
+  /** 종목코드로 찾은 이름. 이름을 모르면 null이다. */
+  stockName: string | null;
   interval: ChartInterval;
   candles: Candle[];
   before: CandlePage['before_edge'];
@@ -134,6 +135,7 @@ function joinPages({
   // 봉이 없는 쪽에는 출처도 없다.
   const sourced = found.findLast(({ source }) => source !== null);
   return {
+    stockName: first.stock_name,
     interval: first.interval,
     candles: found.flatMap(({ candles }) => candles),
     before: first.before_edge,

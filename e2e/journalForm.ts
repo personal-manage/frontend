@@ -64,6 +64,7 @@ interface Server {
   types: Respond;
   /** 상세의 응답. 정하지 않으면 마지막에 저장한 일지다. */
   detail?: Respond;
+  candles: Respond;
   /** 보낸 저장 요청의 본문 */
   bodies: Body[];
 }
@@ -73,6 +74,7 @@ export async function mock(page: Page, over: Partial<Server> = {}): Promise<Serv
     save: accept,
     list: (route) => route.fulfill({ json: { items: [summary(1)], total_count: 1 } }),
     types: (route) => route.fulfill({ json: TYPES }),
+    candles: candles(),
     bodies: [],
     ...over,
   };
@@ -80,7 +82,7 @@ export async function mock(page: Page, over: Partial<Server> = {}): Promise<Serv
   await page.route('**/api/**', async (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname.startsWith('/api/common-codes/')) return server.types(route);
-    if (pathname === '/api/stocks/candles') return candles()(route);
+    if (pathname === '/api/stocks/candles') return server.candles(route);
     if (['POST', 'PUT'].includes(route.request().method())) {
       const body = route.request().postDataJSON() as Body;
       server.bodies.push(body);

@@ -57,7 +57,8 @@ export function JournalForm({ title, cancelTo, ...options }: JournalFormProps) {
               index={index}
               stockCount={fields.length}
               onRemove={() => askRemove(index)}
-              control={control}
+              form={form}
+              saved={options.edit?.stocks ?? []}
             />
           ))}
           <Button variant="outlined" startIcon={<AddIcon />} onClick={add}>
