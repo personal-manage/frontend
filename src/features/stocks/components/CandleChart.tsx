@@ -184,6 +184,8 @@ function chartOptions(
     rightPriceScale: { borderColor: palette.divider, entireTextOnly: true, minimumWidth: 68 },
     timeScale: {
       borderColor: palette.divider,
+      // 기본값 0.5로는 좁은 화면에 한 번에 받는 봉 500개가 들어가지 않는다.
+      minBarSpacing: 0.2,
       timeVisible: interval !== '1d',
       secondsVisible: false,
       tickMarkFormatter: (time: Time, type: TickMarkType) => tickLabel(label(time), type),

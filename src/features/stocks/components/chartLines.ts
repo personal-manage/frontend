@@ -14,7 +14,8 @@ export class ChartLines implements ISeriesPrimitive<Time> {
   readonly #onOutside: (count: number) => void;
   #lines: PlacedLine[] = [];
   #labels: ISeriesPrimitiveAxisView[] = [];
-  #outside = 0;
+  // 처음 그릴 때는 0이어도 알려, 앞서 있던 차트의 수가 남지 않게 한다.
+  #outside = -1;
   #target: SeriesAttachedParameter | undefined;
   readonly #views = [
     {
