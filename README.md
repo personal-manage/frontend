@@ -9,7 +9,10 @@ npm ci          # 설치
 npm run dev     # 개발 서버 http://localhost:5173
 npm run build   # 타입 검사와 빌드
 npm run lint
+npm run test:e2e  # 빌드한 앱을 띄워 Playwright로 확인
 ```
+
+`npm run test:e2e`를 처음 돌리기 전에 `npx playwright install --only-shell --no-remove chromium`으로 브라우저를 받는다.
 
 `npm ci`가 pre-commit을 켠다. 커밋할 때 스테이징된 내용으로 린트와 빌드를 검사하며, 문서만 바꾼 커밋은 건너뛴다.
 

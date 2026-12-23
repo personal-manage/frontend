@@ -5,6 +5,7 @@
 
 node_modules/
 dist/
+test-results/
 *.tsbuildinfo
 .DS_Store
 .idea/
