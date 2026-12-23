@@ -1,4 +1,5 @@
 import {
+  infiniteQueryOptions,
   type QueryClient,
   type QueryKey,
   queryOptions,
@@ -6,7 +7,12 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
+import { DAY, startOfKoreanDay, toOffsetTime, toSeconds } from '@/shared/lib/date';
 import {
+  type Candle,
+  type CandlePage,
+  type ChartInterval,
+  candlesSchema,
   filledFilter,
   type Journal,
   type JournalFilter,
@@ -27,6 +33,9 @@ const keys = {
   journalList: (filter: JournalFilter, page: number) => [...journalLists, filter, page] as const,
   journal: (journalId: string) => [...journals, 'detail', journalId] as const,
   mistakeTypes: ['stocks', 'mistake-types'] as const,
+  candleChart: ['stocks', 'candle-chart'] as const,
+  candles: (code: string, interval: ChartInterval, soldAt: string | null) =>
+    ['stocks', 'candles', code, interval, soldAt] as const,
 };
 
 export const journalListQuery = ({ filter, page }: { filter: JournalFilter; page: number }) =>
@@ -39,6 +48,8 @@ export const journalListQuery = ({ filter, page }: { filter: JournalFilter; page
     },
   });
 
+const foundOrMissing = (status: number) => (status >= 200 && status < 300) || status === 404;
+
 /** 일지 하나. 없는 일지는 오류 화면과 다르게 알리므로 오류로 던지지 않고 null로 돌려준다. */
 export const journalQuery = (journalId: string) =>
   queryOptions({
@@ -47,11 +58,130 @@ export const journalQuery = (journalId: string) =>
       if (!/^\d+$/.test(journalId)) return null;
       const { status, data } = await http.get<unknown>(`/stocks/journals/${journalId}`, {
         signal,
-        validateStatus: (code) => (code >= 200 && code < 300) || code === 404,
+        validateStatus: foundOrMissing,
       });
       return status === 404 ? null : journalSchema.parse(data);
     },
   });
+
+/** 차트 라이브러리와 그것을 쓰는 컴포넌트. 차트가 화면에 가까워질 때만 내려받는다. */
+export const candleChartQuery = queryOptions({
+  queryKey: keys.candleChart,
+  queryFn: async () => (await import('./components/CandleChart')).CandleChart,
+  staleTime: Infinity,
+});
+
+/** 그 시각의 앞이나 뒤를 조회한다. 초이고, 그 시각은 포함하지 않는다. 둘 다 없으면 최근이다. */
+interface CandleRange {
+  before?: number;
+  after?: number;
+}
+const CANDLE_LIMIT = 500;
+// 매도 뒤의 움직임도 보이게 매도일시에 더하는 여유(일).
+const EXTRA_DAYS = { '5m': 3, '15m': 3, '1h': 14, '4h': 30, '1d': 90 };
+
+interface CandleTarget {
+  code: string;
+  interval: ChartInterval;
+  soldAt: string | null;
+}
+
+/**
+ * 종목 하나의 봉. 움직이면 앞뒤 쪽을 이어 받는다. 과거의 봉은 바뀌지 않으므로 다시 조회하지 않는다.
+ * 봉을 제공하지 않는 종목코드는 다시 시도해도 같으므로 오류로 던지지 않고 null로 돌려준다.
+ */
+export const candlesQuery = ({ code, interval, soldAt }: CandleTarget) =>
+  infiniteQueryOptions({
+    queryKey: keys.candles(code, interval, soldAt),
+    staleTime: Infinity,
+    initialPageParam: null as CandleRange | null,
+    queryFn: ({ pageParam, signal }) => {
+      const read = (range: CandleRange) => readCandles(code, interval, range, signal);
+      if (pageParam) return read(pageParam);
+      return soldAt === null ? read({}) : readAroundSale(read, toSeconds(soldAt), interval);
+    },
+    getPreviousPageParam: (page): CandleRange | undefined =>
+      page?.candles[0] && page.before_edge === 'more'
+        ? { before: page.candles[0].time }
+        : undefined,
+    getNextPageParam: (page): CandleRange | undefined => {
+      const last = page?.candles.at(-1);
+      return last && page?.after_edge === 'more' ? { after: last.time } : undefined;
+    },
+    // 밖에 둔 함수라야 봉이 그대로일 때 같은 값을 돌려주고, 차트가 봉을 다시 넣지 않는다.
+    select: joinPages,
+  });
+
+/** 이어 붙인 봉과, 그 앞뒤에 무엇이 있는지. */
+export interface CandleSeries {
+  interval: ChartInterval;
+  candles: Candle[];
+  before: CandlePage['before_edge'];
+  after: CandlePage['after_edge'];
+  source: string | null;
+  asOf: string | null;
+}
+
+/** 이어 받은 쪽을 오래된 것부터 하나로 잇는다. */
+function joinPages({
+  pages,
+}: {
+  pages: Awaited<ReturnType<typeof readCandles>>[];
+}): CandleSeries | null {
+  const found = pages.filter((page) => page !== null);
+  const [first, last] = [found[0], found.at(-1)];
+  if (!first || !last) return null;
+  // 봉이 없는 쪽에는 출처도 없다.
+  const sourced = found.findLast(({ source }) => source !== null);
+  return {
+    interval: first.interval,
+    candles: found.flatMap(({ candles }) => candles),
+    before: first.before_edge,
+    after: last.after_edge,
+    source: sourced?.source ?? null,
+    asOf: sourced?.as_of ?? null,
+  };
+}
+
+/** 매도한 종목에 처음 보일 봉. */
+async function readAroundSale(
+  read: (range: CandleRange) => ReturnType<typeof readCandles>,
+  sold: number,
+  interval: ChartInterval,
+) {
+  const end = sold + EXTRA_DAYS[interval] * DAY;
+  const page = await read(end > Date.now() / 1000 ? {} : { before: end });
+  const nextDay = startOfKoreanDay(sold) + DAY;
+  if (page?.before_edge !== 'gap' || page.candles.some(({ time }) => time < nextDay)) return page;
+
+  // 매도한 뒤의 하루만 빠져도 매도한 날에 닿지 못하므로, 그날까지의 봉을 한 번 더 찾는다.
+  const earlier = await read({ before: nextDay });
+  return earlier?.candles.length ? earlier : page;
+}
+
+async function readCandles(
+  code: string,
+  interval: ChartInterval,
+  { before = Infinity, after = -Infinity }: CandleRange,
+  signal: AbortSignal,
+) {
+  const { status, data } = await http.get<unknown>('/stocks/candles', {
+    params: {
+      stock_code: code,
+      interval,
+      before: before === Infinity ? undefined : toOffsetTime(before * 1000),
+      after: after === -Infinity ? undefined : toOffsetTime(after * 1000),
+      limit: CANDLE_LIMIT,
+    },
+    signal,
+    validateStatus: foundOrMissing,
+  });
+  if (status === 404) return null;
+  const page = candlesSchema(interval).parse(data);
+  // 이어 붙일 때 시각이 겹치면 차트가 그리다 멈춘다.
+  const candles = page.candles.filter(({ time }) => time > after && time < before);
+  return { ...page, interval, candles };
+}
 
 export const useCreateJournal = () =>
   useSaveJournal((values) => http.post('/stocks/journals', toJournalBody(values)));

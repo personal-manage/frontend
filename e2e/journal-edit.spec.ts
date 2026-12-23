@@ -456,7 +456,7 @@ test('수정 화면은 받아 둔 상세가 아니라 새로 받은 값으로 �
     await give({ title: '새 제목' })(route);
   };
   await edit.click();
-  await expect(page.getByRole('progressbar')).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: '불러오는 중', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '일지 수정' })).toHaveCount(0);
   loading.release();
   await expect(title(page)).toHaveValue('새 제목');

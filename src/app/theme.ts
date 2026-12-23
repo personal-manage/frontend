@@ -14,6 +14,7 @@ interface CustomColors {
   warningSoft: string;
   lineNav: string;
   lineStrong: string;
+  chartGrid: string;
   gain: string;
   loss: string;
   flat: string;
@@ -76,6 +77,7 @@ export const theme = createTheme(
       warningSoft: '#fffae3',
       lineNav: '#b9c3c1',
       lineStrong: '#808b89',
+      chartGrid: '#f1f3f3',
       gain: '#c81e34',
       loss: '#1f4fd1',
       flat: '#5c5f62',

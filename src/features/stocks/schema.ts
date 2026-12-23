@@ -1,6 +1,12 @@
 import dayjs from 'dayjs';
 import { z } from 'zod';
-import { toDateTime, toDateTimeString, toOffsetTime } from '@/shared/lib/date';
+import {
+  startOfKoreanDay,
+  toDateTime,
+  toDateTimeString,
+  toOffsetTime,
+  toSeconds,
+} from '@/shared/lib/date';
 import { decimalSchema, toNumberInput, toPlainNumber } from '@/shared/lib/money';
 
 const timeSchema = z.iso.datetime({ offset: true });
@@ -49,6 +55,40 @@ const journalStockSchema = z.object({
   chart_editable: z.boolean(),
 });
 export type JournalStock = z.infer<typeof journalStockSchema>;
+
+/** 차트에 보일 봉. 고르지 않았으면 당일 매매는 5분, 그 밖과 보유 중은 일봉이다. */
+export function chartInterval(stock: JournalStock): ChartInterval {
+  const { chart_interval: chosen, bought_at: bought, sold_at: sold } = stock;
+  if (chosen) return chosen;
+  const day = (time: string) => startOfKoreanDay(toSeconds(time));
+  return sold && day(bought) === day(sold) ? '5m' : '1d';
+}
+
+const edgeSchema = z.enum(['more', 'gap', 'end']);
+
+/** 봉 조회의 응답. 봉의 시각은 초로 바꾼다. 순서가 틀린 봉은 차트가 그리다 멈추므로 거부한다. */
+export const candlesSchema = (interval: ChartInterval) =>
+  z.object({
+    candles: z
+      .array(
+        z.object({
+          time: (interval === '1d' ? z.iso.date() : timeSchema).transform(toSeconds),
+          open: z.number(),
+          high: z.number(),
+          low: z.number(),
+          close: z.number(),
+        }),
+      )
+      .refine((candles) =>
+        candles.every(({ time }, index) => time > (candles[index - 1]?.time ?? -Infinity)),
+      ),
+    before_edge: edgeSchema,
+    after_edge: edgeSchema,
+    source: z.string().nullable(),
+    as_of: timeSchema.nullable(),
+  });
+export type CandlePage = z.infer<ReturnType<typeof candlesSchema>>;
+export type Candle = CandlePage['candles'][number];
 
 // 목록에서 왔으면 그때의 조회 조건이 있다.
 const listStateSchema = z.object({ listSearch: z.string() }).catch({ listSearch: '' });

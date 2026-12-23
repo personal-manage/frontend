@@ -1,0 +1,202 @@
+import Box from '@mui/material/Box';
+import { type Theme, useTheme } from '@mui/material/styles';
+import {
+  CandlestickSeries,
+  type ChartOptions,
+  createChart,
+  createSeriesMarkers,
+  type DeepPartial,
+  type MouseEventParams,
+  type SeriesMarker,
+  TickMarkType,
+  type Time,
+  type UTCTimestamp,
+} from 'lightweight-charts';
+import { type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef } from 'react';
+import { formatAmount } from '@/shared/lib/money';
+import type { CandleSeries } from '../api';
+import { type Candle, type ChartInterval, type JournalStock, stockTitle } from '../schema';
+import {
+  type ChartRange,
+  type ChartView,
+  candleTime,
+  describeChart,
+  firstRange,
+  keptRange,
+  pannedRange,
+  placeLines,
+  toView,
+  tradeCandles,
+  type TradeMarks,
+  zoomedRange,
+} from './candles';
+import { ChartLines } from './chartLines';
+
+export interface ChartHandle {
+  /** 보이는 폭의 절반만큼 앞(-1)이나 뒤(1)로 옮긴다. */
+  pan: (direction: -1 | 1) => void;
+  zoom: (factor: number) => void;
+}
+
+interface ChartEvents {
+  onView: (view: ChartView) => void;
+  /** 가리킨 봉. 차트에서 벗어나면 null이다. */
+  onHover: (candle: Candle | null) => void;
+  onOutside: (count: number) => void;
+}
+
+interface CandleChartProps extends ChartEvents {
+  series: CandleSeries;
+  stock: JournalStock;
+  /** 앞서 보던 구간. 화면에서 멀어져 없앴다가 다시 그릴 때 쓴다. */
+  view: ChartView | null;
+  ref: Ref<ChartHandle>;
+}
+
+export function CandleChart(props: CandleChartProps) {
+  const { series, stock, ref } = props;
+  const { interval } = series;
+  const theme = useTheme();
+  const boxRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<ReturnType<typeof drawChart>>(null);
+  const onView = useEffectEvent((view: ChartView) => props.onView(view));
+  const onHover = useEffectEvent((candle: Candle | null) => props.onHover(candle));
+  const onOutside = useEffectEvent((count: number) => props.onOutside(count));
+  const lastView = useEffectEvent(() => props.view);
+
+  useEffect(() => {
+    if (!boxRef.current) return;
+    const chart = drawChart(boxRef.current, theme, interval, {
+      onView: (view) => onView(view),
+      onHover: (candle) => onHover(candle),
+      onOutside: (count) => onOutside(count),
+    });
+    chartRef.current = chart;
+    // 가리킨 채 멀어져 없앤 차트를 다시 그리면 예전 봉의 값이 남아 있다.
+    onHover(null);
+    return () => {
+      chart.remove();
+      chartRef.current = null;
+    };
+  }, [theme, interval]);
+
+  useEffect(() => {
+    chartRef.current?.show(series, stock, lastView());
+  }, [series, stock]);
+
+  useImperativeHandle(ref, () => ({
+    pan: (direction) => chartRef.current?.move((...now) => pannedRange(...now, direction)),
+    zoom: (factor) => chartRef.current?.move((...now) => zoomedRange(...now, factor)),
+  }));
+
+  const label = describeChart(series, stockTitle(stock), stock.chart_lines.length);
+  return <Box ref={boxRef} role="img" aria-label={label} sx={{ height: '100%' }} />;
+}
+
+/** 라이브러리로 차트를 만들고 다룬다. 봉이 늘어도 차트를 다시 만들지 않는다. */
+function drawChart(box: HTMLElement, theme: Theme, interval: ChartInterval, events: ChartEvents) {
+  const { primary, text } = theme.palette;
+  const chart = createChart(box, chartOptions(theme, interval));
+  const series = chart.addSeries(CandlestickSeries, seriesOptions(theme));
+  const markers = createSeriesMarkers(series, []);
+  const lines = new ChartLines(primary.main, primary.contrastText, events.onOutside);
+  series.attachPrimitive(lines);
+  const scale = chart.timeScale();
+  let candles: Candle[] = [];
+
+  const report = (range: ChartRange | null) => {
+    const view = range && toView(candles, range);
+    if (view) events.onView(view);
+  };
+  scale.subscribeVisibleLogicalRangeChange(report);
+  chart.subscribeCrosshairMove(({ point, logical }: MouseEventParams) =>
+    events.onHover((point && candles[Math.round(logical ?? -1)]) ?? null),
+  );
+  // 차트는 이미지로 읽히므로 그 안의 링크에 초점을 두지 않는다. 같은 링크가 출처 줄에 있다.
+  for (const link of box.querySelectorAll('a')) link.tabIndex = -1;
+
+  return {
+    remove: () => chart.remove(),
+    move(change: (range: ChartRange, count: number) => ChartRange) {
+      const range = scale.getVisibleLogicalRange();
+      if (range) scale.setVisibleLogicalRange(change(range, candles.length));
+    },
+    show(received: CandleSeries, stock: JournalStock, view: ChartView | null) {
+      const next = received.candles;
+      const trades = tradeCandles(received, stock);
+      const now = scale.getVisibleLogicalRange();
+      const seen = now && candles[0] ? { range: now, anchor: candles[0].time } : view;
+      const range =
+        (seen && keptRange(next, seen)) ?? firstRange(next.length, trades, box.clientWidth);
+      // 봉을 바꾸는 동안의 알림은 순서가 아직 밀리지 않은 구간이다.
+      scale.unsubscribeVisibleLogicalRangeChange(report);
+      candles = next;
+      series.setData(next.map((candle) => ({ ...candle, time: candle.time as UTCTimestamp })));
+      markers.setMarkers(toMarkers(next, trades, text.primary));
+      lines.setLines(placeLines(received, stock.chart_lines).placed);
+      scale.setVisibleLogicalRange(range);
+      scale.subscribeVisibleLogicalRangeChange(report);
+      report(range);
+    },
+  };
+}
+
+function toMarkers(candles: Candle[], trades: TradeMarks, color: string) {
+  return trades.flatMap(({ name, found }): SeriesMarker<Time>[] => {
+    const candle = typeof found === 'number' ? candles[found] : undefined;
+    if (!candle) return [];
+    const time = candle.time as UTCTimestamp;
+    return name === '매수'
+      ? [{ time, color, text: name, position: 'belowBar', shape: 'arrowUp' }]
+      : [{ time, color, text: name, position: 'aboveBar', shape: 'arrowDown' }];
+  });
+}
+
+const axisPrice = (price: number) => formatAmount(`${Math.round(price)}`);
+
+const seriesOptions = ({ palette: { gain, loss } }: Theme) => ({
+  upColor: gain,
+  borderUpColor: gain,
+  wickUpColor: gain,
+  downColor: loss,
+  borderDownColor: loss,
+  wickDownColor: loss,
+  priceLineVisible: false,
+  lastValueVisible: false,
+  priceFormat: { type: 'custom' as const, formatter: axisPrice, minMove: 1 },
+});
+
+function chartOptions(
+  { palette, typography }: Theme,
+  interval: ChartInterval,
+): DeepPartial<ChartOptions> {
+  const label = (time: Time) => candleTime(Number(time), interval);
+  return {
+    autoSize: true,
+    layout: {
+      background: { color: palette.background.paper },
+      textColor: palette.text.secondary,
+      fontFamily: typography.fontFamily,
+      fontSize: 12,
+      attributionLogo: true,
+    },
+    grid: { vertLines: { color: palette.chartGrid }, horzLines: { color: palette.chartGrid } },
+    rightPriceScale: { borderColor: palette.divider, entireTextOnly: true, minimumWidth: 68 },
+    timeScale: {
+      borderColor: palette.divider,
+      timeVisible: interval !== '1d',
+      secondsVisible: false,
+      tickMarkFormatter: (time: Time, type: TickMarkType) => tickLabel(label(time), type),
+    },
+    localization: { locale: 'ko-KR', timeFormatter: label },
+    // 휠은 페이지를 움직이는 데 쓴다.
+    handleScroll: { mouseWheel: false, vertTouchDrag: false },
+    handleScale: { mouseWheel: false },
+  };
+}
+
+function tickLabel(text: string, type: TickMarkType) {
+  if (type === TickMarkType.Year) return text.slice(0, 4);
+  if (type === TickMarkType.Month) return `${Number(text.slice(5, 7))}월`;
+  return type === TickMarkType.DayOfMonth ? text.slice(5, 10) : text.slice(11);
+}

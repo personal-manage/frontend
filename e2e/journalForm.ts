@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { candles } from './candles';
 
 export const LIST = '/stocks/journals';
 export const NEW = `${LIST}/new`;
@@ -79,6 +80,7 @@ export async function mock(page: Page, over: Partial<Server> = {}): Promise<Serv
   await page.route('**/api/**', async (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname.startsWith('/api/common-codes/')) return server.types(route);
+    if (pathname === '/api/stocks/candles') return candles()(route);
     if (['POST', 'PUT'].includes(route.request().method())) {
       const body = route.request().postDataJSON() as Body;
       server.bodies.push(body);

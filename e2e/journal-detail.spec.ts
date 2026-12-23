@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Route, test } from '@playwright/test';
+import { candles } from './candles';
 
 test.use({ timezoneId: 'Asia/Seoul' });
 
@@ -54,7 +55,7 @@ const ok = (json: unknown) => (route: Route) => route.fulfill({ json });
 const fail = (status: number) => (route: Route) =>
   route.fulfill({ status, json: { code: 'X', message: '서버 원문' } });
 
-/** 상세와 실수유형 요청에 가짜로 응답하고, 보낸 주소를 순서대로 모은다. */
+/** 모든 요청에 가짜로 응답하고, 봉 조회를 뺀 주소를 순서대로 모은다. */
 async function mock(
   page: Page,
   detail: (route: Route) => unknown,
@@ -63,6 +64,7 @@ async function mock(
   const sent: string[] = [];
   await page.route('**/api/**', async (route) => {
     const { pathname } = new URL(route.request().url());
+    if (pathname === '/api/stocks/candles') return candles()(route);
     sent.push(pathname);
     await (pathname.startsWith('/api/common-codes/') ? codes(route) : detail(route));
   });
@@ -71,6 +73,9 @@ async function mock(
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+/** 사용자가 쓴 글이 있는 곳. 종목에서는 차트를 뺀다. */
+const note = (page: Page, name: string) =>
+  name === '전체 글' ? region(page, name) : region(page, name).locator('h3:text("내 기록") + *');
 /** 화면이 그려지기를 기다려 이름과 값을 `이름: 값`으로 읽는다. */
 async function facts(scope: Locator) {
   const items = scope.locator('dl > div');
@@ -320,7 +325,7 @@ test('다시 연 상세는 받아 둔 것을 먼저 보이고 새 값으로 바�
       json: journal(pathname.endsWith('/2') ? { title: '둘째 제목' } : { title }),
     });
   });
-  const progress = page.getByRole('progressbar', { name: '불러오는 중' });
+  const progress = page.getByRole('progressbar', { name: '불러오는 중', exact: true });
   const back = page.getByRole('link', { name: '목록', exact: true });
   const open = (name: string) => page.getByRole('link', { name }).click();
   await page.goto(LIST);
@@ -431,7 +436,7 @@ test('마크다운 문법을 전체 글과 종목별 내용에서 같게 보인�
     ['전체 글', ['H3', 'H4', 'H5', 'H6', 'H4']],
     ['예시종목 가 (EX0001)', ['H4', 'H5', 'H6', 'H6', 'H5']],
   ] as const) {
-    const text = region(page, name);
+    const text = note(page, name);
     const written = text.locator('[class^="level-"]');
     await expect(written).toHaveText(['하나', '둘', '셋', '넷', '각주']);
     expect(await written.evaluateAll((all) => all.map((item) => item.tagName))).toEqual(tags);
@@ -491,7 +496,7 @@ test('글 안의 HTML과 위험한 주소가 실행되지 않고 외부에 요�
   await page.goto(`${LIST}/1`);
 
   for (const name of ['전체 글', '예시종목 가 (EX0001)']) {
-    const text = region(page, name);
+    const text = note(page, name);
     await expect(text).toContainText('<script>window.hacked = 1</script>');
     await expect(text).toContainText('<b onclick="alert(1)">글</b>');
     await expect(text.locator('blockquote br')).toHaveCount(2);
