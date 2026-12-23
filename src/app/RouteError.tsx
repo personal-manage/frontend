@@ -8,12 +8,13 @@ const focusOnMount = (button: HTMLButtonElement | null) => button?.focus();
 /** 화면을 여는 중에 난 오류. 오류 원문은 보이지 않는다. */
 export function RouteError() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const state = location.state as { retried?: boolean } | null;
+  const { pathname, search, state: locationState } = useLocation();
+  const state = locationState as { retried?: boolean } | null;
 
   // 같은 주소를 다시 연다. revalidate()는 화면을 그리다 난 오류를 지우지 못할 때가 있다.
+  // #이 있으면 화면 안의 이동으로 보아 loader를 실행하지 않으므로 뺀다.
   const retry = () =>
-    void navigate(location, { replace: true, state: { ...state, retried: true } });
+    void navigate({ pathname, search }, { replace: true, state: { ...state, retried: true } });
 
   return (
     <Page title="화면을 불러오지 못했습니다">
