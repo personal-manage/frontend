@@ -19,7 +19,45 @@ export const journalListSchema = z.object({
   total_count: z.int(),
 });
 
-/** 화면의 "작성일시". 목록의 조회와 정렬도 서버가 같은 값으로 한다. */
+const journalStockSchema = z.object({
+  stock_code: z.string(),
+  stock_name: z.string().nullable(),
+  content: z.string().nullable(),
+  bought_at: timeSchema,
+  sold_at: timeSchema.nullable(),
+  buy_quantity: decimalSchema,
+  buy_price: decimalSchema.nullable(),
+  sell_price: decimalSchema.nullable(),
+  realized_pnl: decimalSchema.nullable(),
+  holding_days: z.int().nullable(),
+  plan_followed: z.boolean().nullable(),
+  mistake_type_codes: z.array(z.string()),
+});
+export type JournalStock = z.infer<typeof journalStockSchema>;
+
+/** 종목 이름(코드). 이름을 모르면 코드만 쓴다. */
+export const stockTitle = ({ stock_name: name, stock_code: code }: JournalStock) =>
+  name ? `${name} (${code})` : code;
+
+export const journalSchema = z.object({
+  journal_id: z.string(),
+  title: z.string(),
+  currency_code: z.string(),
+  content: z.string().nullable(),
+  total_realized_pnl: decimalSchema.nullable(),
+  stocks: z.array(journalStockSchema).min(1),
+  created_by: z.string(),
+  created_at: timeSchema,
+  updated_by: z.string().nullable(),
+  updated_at: timeSchema.nullable(),
+});
+export type Journal = z.infer<typeof journalSchema>;
+
+export const mistakeTypesSchema = z.array(
+  z.object({ code: z.string(), code_name: z.string(), enabled: z.boolean() }),
+);
+
+/** 화면의 "작성일시".목록의 조회와 정렬도 서버가 같은 값으로 한다. */
 export const writtenAt = (journal: Pick<JournalSummary, 'created_at' | 'updated_at'>) =>
   journal.updated_at ?? journal.created_at;
 

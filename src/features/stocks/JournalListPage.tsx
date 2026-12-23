@@ -1,5 +1,6 @@
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import MuiLink from '@mui/material/Link';
 import Pagination from '@mui/material/Pagination';
 import PaginationItem from '@mui/material/PaginationItem';
 import Table from '@mui/material/Table';
@@ -12,13 +13,13 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { queryClient } from '@/shared/api/queryClient';
 import { formatDateTime } from '@/shared/lib/date';
-import { formatPnl } from '@/shared/lib/money';
 import { Page } from '@/shared/ui/Page';
 import { journalListQuery, PAGE_SIZE } from './api';
 import { JournalFilterForm } from './components/JournalFilterForm';
+import { Pnl } from './components/Pnl';
 import {
   EMPTY_FILTER,
   filledFilter,
@@ -110,6 +111,8 @@ function ListSummary({ totalCount }: { totalCount: number }) {
 }
 
 function JournalTable({ items }: { items: JournalSummary[] }) {
+  const { search } = useLocation();
+
   return (
     <Table aria-label="매매일지 목록">
       <TableHead>
@@ -126,7 +129,21 @@ function JournalTable({ items }: { items: JournalSummary[] }) {
       <TableBody>
         {items.map((journal) => (
           <TableRow key={journal.journal_id} hover>
-            <TableCell>{journal.title}</TableCell>
+            <TableCell>
+              <MuiLink
+                component={Link}
+                to={`/stocks/journals/${journal.journal_id}`}
+                // 상세의 "목록" 링크가 지금 조건으로 돌아오게 한다.
+                state={{ listSearch: search }}
+                underline="hover"
+                sx={{
+                  color: 'text.primary',
+                  'tr:hover &': { color: 'primary.main', textDecoration: 'underline' },
+                }}
+              >
+                {journal.title}
+              </MuiLink>
+            </TableCell>
             <TableCell align="right">
               <TotalPnl journal={journal} />
             </TableCell>
@@ -143,23 +160,12 @@ function JournalTable({ items }: { items: JournalSummary[] }) {
   );
 }
 
-const pnlColors = { '+': 'gain', '-': 'loss' } as Record<string, string>;
-
 function TotalPnl({ journal }: { journal: JournalSummary }) {
   const { total_realized_pnl: pnl, missing_pnl_count: missing, currency_code: currency } = journal;
-  if (pnl === null) {
-    return (
-      <Box component="span" sx={{ color: 'text.secondary' }}>
-        미입력
-      </Box>
-    );
-  }
 
-  const text = formatPnl(pnl, currency);
-  const color = pnlColors[text.charAt(0)];
   return (
     <>
-      {missing > 0 && (
+      {pnl !== null && missing > 0 && (
         <Typography
           variant="caption"
           sx={{
@@ -172,16 +178,8 @@ function TotalPnl({ journal }: { journal: JournalSummary }) {
           {missing}개 미입력
         </Typography>
       )}
-      <Box
-        component="span"
-        sx={{
-          color: color ?? 'flat',
-          fontWeight: color && 500,
-          fontVariantNumeric: 'tabular-nums',
-          whiteSpace: { md: 'nowrap' },
-        }}
-      >
-        {text}
+      <Box component="span" sx={{ whiteSpace: { md: 'nowrap' } }}>
+        <Pnl value={pnl} currency={currency} />
       </Box>
     </>
   );
