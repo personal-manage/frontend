@@ -26,6 +26,8 @@ interface StockChartProps {
     /** 차트 위의 도구 */
     tools: (state: ChartState) => ReactNode;
     status: ChartStatus | null;
+    /** 차트 아래의 선 목록 */
+    lineList: (state: ChartState) => ReactNode;
     /** 고른 봉의 데이터가 없을 때 일봉으로 바꾼다. */
     showDaily: () => void;
   };
@@ -62,6 +64,7 @@ export function StockChart({ stock, height = { xs: 280, md: 340 }, editor }: Sto
         key={[code, chartInterval(stock), bought, sold].join()}
         {...{ stock, candles, near, retry, height, editor }}
       />
+      {editor?.lineList(candles.state)}
     </Box>
   );
 }

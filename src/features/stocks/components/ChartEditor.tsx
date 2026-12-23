@@ -15,10 +15,12 @@ import {
   type JournalFormValues,
   type JournalStock,
 } from '../schema';
+import { ChartLineList } from './ChartLineList';
 import { ChartTools } from './ChartTools';
 import { ErrorMessage } from './ErrorMessage';
 import { StockChart } from './StockChart';
 import { useFieldError } from './useFieldError';
+import type { Lines } from './useLines';
 import { useReceivedStock } from './useReceivedStock';
 import { hasNoChart } from './useStockCandles';
 
@@ -26,29 +28,32 @@ interface ChartEditorProps {
   index: number;
   form: UseFormReturn<JournalFormValues>;
   stock: ChartStock;
+  lines: Lines;
   saved: JournalStock[];
   /** 폼을 연 뒤에 받은 종목의 1년이 지났다. */
   onExpire: (stock: JournalStock) => void;
 }
 
 /** 작성·수정의 차트. 매수한 지 1년이 지난 종목은 상세처럼 보기만 한다. */
-export function ChartEditor({ index, form, stock, saved, onExpire }: ChartEditorProps) {
+export function ChartEditor(props: ChartEditorProps) {
+  const { index, form, stock, lines } = props;
   const { control, clearErrors } = form;
   const name = `stocks.${index}` as const;
   const { field } = useController({ control, name: `${name}.chart_interval` });
   const editable = useWatch({ control, name: `${name}.chart_editable` });
-  const error = useFieldError(control, `${name}.chart_interval`);
-  const status = useSaveStatus({ index, form, stock });
+  const status = useSaveStatus(props);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const interval = chartInterval(stock);
 
-  const pick = (interval: ChartInterval) => {
+  const pick = (next: ChartInterval) => {
     clearErrors([`${name}.chart_interval`, `${name}.chart_editable`]);
-    field.onChange(interval);
+    field.onChange(next);
   };
 
   if (!editable) return <LockedChart stock={stock} />;
   return (
     <>
-      <RestoreAlert {...{ index, form, saved, onExpire }} />
+      <RestoreAlert {...props} />
       <StockChart
         stock={stock}
         height={HEIGHT}
@@ -56,19 +61,22 @@ export function ChartEditor({ index, form, stock, saved, onExpire }: ChartEditor
           tools: (state) => (
             <>
               <ChartTools
-                interval={chartInterval(stock)}
+                interval={interval}
                 disabled={hasNoChart(state)}
                 onPick={pick}
                 ref={field.ref}
+                lines={lines}
+                // 목록이 화면 밖에 있을 때 누른 자리에서 벗어나지 않게 한다.
+                onUndoneAll={() => toggleRef.current?.focus({ preventScroll: true })}
               />
-              {error && (
-                <FormHelperText error sx={{ px: 1.5, pb: 0.5 }}>
-                  <ErrorMessage text={error.message} />
-                </FormHelperText>
-              )}
+              <ToolError {...{ index, form }} field="chart_interval" />
+              <ToolError {...{ index, form }} field="chart_lines" />
             </>
           ),
           status,
+          lineList: (state) => (
+            <ChartLineList {...{ index, control, lines, interval, state, toggleRef }} />
+          ),
           showDaily: () => pick('1d'),
         }}
       />
@@ -78,6 +86,21 @@ export function ChartEditor({ index, form, stock, saved, onExpire }: ChartEditor
 
 // 노트북 높이에서도 차트와 거래 정보가 함께 보이게 한다.
 const HEIGHT = { xs: 280, md: 'clamp(240px, 100vh - 480px, 320px)' };
+
+interface ToolErrorProps extends Pick<ChartEditorProps, 'index' | 'form'> {
+  field: 'chart_interval' | 'chart_lines';
+}
+
+/** 봉이나 선 전체의 오류. 선 하나의 오류는 선 목록에 있고 여기에는 문구가 없다. */
+function ToolError({ index, form, field }: ToolErrorProps) {
+  const message = useFieldError(form.control, `stocks.${index}.${field}`)?.message;
+  if (message === undefined) return null;
+  return (
+    <FormHelperText error sx={{ px: 1.5, pb: 0.5 }}>
+      <ErrorMessage text={message} />
+    </FormHelperText>
+  );
+}
 
 function LockedChart({ stock }: Pick<ChartEditorProps, 'stock'>) {
   return (
@@ -95,18 +118,17 @@ function LockedChart({ stock }: Pick<ChartEditorProps, 'stock'>) {
 }
 
 /** 선의 수와, 봉이나 선이 저장된 것과 다른지. */
-function useSaveStatus({ index, form, stock }: Pick<ChartEditorProps, 'index' | 'form' | 'stock'>) {
+function useSaveStatus({ index, form, stock, lines: { lines } }: ChartEditorProps) {
   const received = useReceivedStock(form.control, index);
-  const { chart_interval: interval, chart_lines: lines } = stock;
   const changed =
-    interval !== (received?.chart_interval ?? null) ||
+    stock.chart_interval !== (received?.chart_interval ?? null) ||
     JSON.stringify(lines) !== JSON.stringify(received?.chart_lines ?? []);
   if (!changed && lines.length === 0) return null;
   return { text: `선 ${lines.length}개 · ${changed ? '저장 전' : '저장됨'}`, changed };
 }
 
 /** 열어 둔 사이에 1년이 지나 저장이 거부됐을 때, 저장된 봉과 선으로 되돌리는 알림. */
-function RestoreAlert({ index, form, saved, onExpire }: Omit<ChartEditorProps, 'stock'>) {
+function RestoreAlert({ index, form, lines, saved, onExpire }: ChartEditorProps) {
   const { control, getValues, setValue, clearErrors } = form;
   const name = `stocks.${index}` as const;
   const { field } = useController({ control, name: `${name}.chart_editable` });
@@ -124,7 +146,8 @@ function RestoreAlert({ index, form, saved, onExpire }: Omit<ChartEditorProps, '
       setValue(`${name}.chart_lines`, stock.chart_lines, { shouldDirty: true });
       field.onChange(false);
       onExpire(stock);
-      clearErrors([`${name}.chart_interval`, `${name}.chart_editable`]);
+      lines.forget();
+      clearErrors([`${name}.chart_interval`, `${name}.chart_lines`, `${name}.chart_editable`]);
     });
     section?.focus();
   };
