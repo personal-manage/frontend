@@ -89,6 +89,7 @@ React + TypeScript + Vite, UI는 MUI, 차트는 TradingView Lightweight Charts, 
 ## Brand Commitments
 
 - 밝은 테마로 만든다.
+- 모든 화면은 `DESIGN.md`의 디자인 표준을 따른다.
 - 화면 언어는 한국어다.
 - 등락 색은 국내 관례를 따른다: 상승 빨강, 하락 파랑.
 
