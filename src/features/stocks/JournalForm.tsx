@@ -2,7 +2,7 @@ import AddIcon from '@mui/icons-material/Add';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import type { Control } from 'react-hook-form';
-import { Link, type To } from 'react-router';
+import { Link, type To, useLocation } from 'react-router';
 import { Page } from '@/shared/ui/Page';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { ContentField } from './components/ContentField';
@@ -28,6 +28,8 @@ export function JournalForm({ title, cancelTo, ...options }: JournalFormProps) {
   const { form, formRef, alertRef, saving, failure, guard, onSubmit } = useJournalForm(options);
   const { fields, add, askRemove, removeDialog } = useStockList(form);
   const { control, formState } = form;
+  // 상세로 돌아가도 "목록"이 보던 조건으로 이어지게 넘긴다.
+  const { state } = useLocation();
 
   return (
     <form noValidate ref={formRef} onSubmit={onSubmit}>
@@ -36,7 +38,7 @@ export function JournalForm({ title, cancelTo, ...options }: JournalFormProps) {
         actions={
           <>
             <ErrorCount count={invalidFields(formState, fields.length).length} />
-            <Button color="inherit" component={Link} to={cancelTo}>
+            <Button color="inherit" component={Link} to={cancelTo} state={state}>
               취소
             </Button>
             <Button type="submit" variant="contained" loading={saving} loadingPosition="start">
@@ -47,7 +49,7 @@ export function JournalForm({ title, cancelTo, ...options }: JournalFormProps) {
       >
         {/* 저장하는 동안 종목이 늘거나 줄면 서버가 보낸 오류의 순서가 다른 종목을 가리킨다. */}
         <div inert={saving}>
-          {failure && <FailureAlert failure={failure} ref={alertRef} />}
+          {failure && <FailureAlert failure={failure} edit={options.edit} ref={alertRef} />}
           <JournalFields control={control} />
           {fields.map(({ id }, index) => (
             <StockFields

@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useFieldArray, type UseFormReturn } from 'react-hook-form';
-import { EMPTY_STOCK, type JournalFormValues, type StockFormValues } from '../schema';
+import {
+  EMPTY_STOCK,
+  type JournalFormValues,
+  STOCK_FIELDS,
+  type StockFormValues,
+} from '../schema';
 
 /** 종목의 추가와 제거. 제거하면 다음 종목으로 초점을 옮긴다. */
 export function useStockList(form: UseFormReturn<JournalFormValues>) {
@@ -45,6 +50,5 @@ export function useStockList(form: UseFormReturn<JournalFormValues>) {
 }
 
 const isEmpty = (stock: StockFormValues) =>
-  Object.entries(EMPTY_STOCK).every(
-    ([name, empty]) => String(stock[name as keyof StockFormValues]) === String(empty),
-  );
+  !stock.received &&
+  STOCK_FIELDS.every((field) => String(stock[field]) === String(EMPTY_STOCK[field]));

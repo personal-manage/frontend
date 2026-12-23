@@ -15,6 +15,11 @@ export function toPlainNumber(text: string): string {
   return plain.replace(/^(-?)0+(?=\d)/, '$1').replace(/^-0$/, '0');
 }
 
+/** 받은 숫자를 입력란에 보일 글자로 바꾼다. 소수 끝의 0을 뺀다. 예: `10000.5000` → `10000.5` */
+export function toNumberInput(value: Decimal | null): string {
+  return value?.includes('.') ? value.replace(/\.?0+$/, '') : (value ?? '');
+}
+
 const signed = new Intl.NumberFormat('ko-KR', {
   signDisplay: 'exceptZero',
   maximumFractionDigits: 4,

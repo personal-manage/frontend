@@ -13,6 +13,7 @@ import { DateTimeField } from './DateTimeField';
 import { ErrorMessage } from './ErrorMessage';
 import { NumberField } from './NumberField';
 import { useFieldError } from './useFieldError';
+import { useReceivedStock } from './useReceivedStock';
 
 interface StockFieldsProps {
   index: number;
@@ -87,6 +88,7 @@ function CodeField({ index, stockCount, control }: StockFieldsProps) {
   const error = useFieldError(control, name);
   // 같은 코드인지는 다른 종목의 코드에도 달려 있어 함께 다시 검사한다.
   const others = Array.from({ length: stockCount }, (_, i) => `stocks.${i}.stock_code` as const);
+  const stockName = useReceivedStock(control, index)?.stock_name;
 
   return (
     <TextField
@@ -96,7 +98,17 @@ function CodeField({ index, stockCount, control }: StockFieldsProps) {
       autoComplete="off"
       {...control.register(name, { deps: others.filter((other) => other !== name) })}
       error={Boolean(error)}
-      helperText={error && <ErrorMessage text={error.message} />}
+      helperText={
+        error ? (
+          <ErrorMessage text={error.message} />
+        ) : (
+          stockName && (
+            <Box component="span" sx={{ typography: 'body1', fontWeight: 500, color: 'text.primary' }}>
+              {stockName}
+            </Box>
+          )
+        )
+      }
       sx={{
         order: { xs: 1, md: 0 },
         flex: { xs: '1 0 100%', md: 1 },

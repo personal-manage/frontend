@@ -1,4 +1,5 @@
 import ArrowBack from '@mui/icons-material/ArrowBack';
+import EditIcon from '@mui/icons-material/Edit';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import MuiLink from '@mui/material/Link';
@@ -9,28 +10,41 @@ import { formatDateTime } from '@/shared/lib/date';
 import { Page } from '@/shared/ui/Page';
 import { journalQuery } from './api';
 import { railColumns, sevenColumns } from './components/columns';
+import { JournalNotFound } from './components/JournalNotFound';
 import { JournalStats } from './components/JournalStats';
 import { Facts, Section } from './components/Section';
 import { StockSection, WrittenText } from './components/StockSection';
-import { type Journal, listAddress, stockTitle, writtenAt } from './schema';
+import { editBlock, type Journal, listAddress, stockTitle, writtenAt } from './schema';
 
 export function JournalDetailPage() {
   const { journalId = '' } = useParams();
   const { data: journal } = useSuspenseQuery(journalQuery(journalId));
-  const list = listAddress(useLocation().state);
+  const { state } = useLocation();
 
-  if (!journal) {
-    return (
-      <Page title="일지를 찾을 수 없습니다">
-        <Typography color="textSecondary">주소가 잘못되었거나 없는 일지입니다.</Typography>
-        <Button variant="outlined" sx={{ mt: 2 }} component={Link} to={list}>
-          목록으로 이동
-        </Button>
-      </Page>
-    );
-  }
+  if (!journal) return <JournalNotFound />;
+
+  const blocked = editBlock(journal);
   return (
-    <Page back={<ListLink to={list} />}>
+    <Page
+      back={<ListLink to={listAddress(state)} />}
+      actions={
+        blocked ? (
+          <Typography variant="body2" sx={{ fontWeight: 400, color: 'text.secondary' }}>
+            {blocked}
+          </Typography>
+        ) : (
+          <Button
+            variant="outlined"
+            startIcon={<EditIcon />}
+            component={Link}
+            to={`/stocks/journals/${journalId}/edit`}
+            state={state}
+          >
+            수정
+          </Button>
+        )
+      }
+    >
       <JournalHeader journal={journal} />
       <JournalStats journal={journal} />
       <Section title="전체 글">
