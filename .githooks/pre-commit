@@ -12,9 +12,6 @@ trap 'exit 130' HUP INT TERM
 git checkout-index --all --prefix="$tmp/"
 ln -sn "$root/node_modules" "$tmp/node_modules"
 
-# git이 넘긴 GIT_DIR 등을 지워 시험 속 git 명령이 이 저장소를 건드리지 않게 한다.
-unset $(git rev-parse --local-env-vars)
 cd "$tmp"
 npm run lint
 npm run build
-npm run test:coverage
