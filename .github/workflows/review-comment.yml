@@ -1,0 +1,45 @@
+name: review-comment
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR 번호
+        required: true
+        type: string
+      body:
+        description: 올릴 글
+        required: true
+        type: string
+permissions:
+  id-token: write
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # 입력을 셸에 끼워 넣지 않고 이벤트 파일에서 읽는다. 번호는 아래의 허용 명령에 들어가므로 숫자만 받는다
+      - run: |
+          pr=$(jq -r '.inputs.pr' "$GITHUB_EVENT_PATH")
+          [[ "$pr" =~ ^[1-9][0-9]*$ ]] || { echo '::error::PR 번호가 숫자가 아닙니다.'; exit 1; }
+          jq -ej '.inputs.body' "$GITHUB_EVENT_PATH" > review.md
+      - id: post
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # 앱 토큰의 기본값인 저장소 쓰기를 읽기로 낮춘다
+          additional_permissions: |
+            contents: read
+          prompt: |
+            아래 명령을 그대로 한 번만 실행하고 끝낸다. 실패해도 다시 실행하지 않는다. review.md는 읽지 않는다.
+            gh pr comment ${{ inputs.pr }} --repo ${{ github.repository }} --body-file review.md
+          claude_args: |
+            --model haiku
+            --max-turns 3
+            --permission-mode dontAsk
+            --tools Bash
+            --allowedTools "Bash(gh pr comment ${{ inputs.pr }} --repo ${{ github.repository }} --body-file review.md)"
+      # 앱 토큰을 받지 못하면 위 단계가 글을 올리지 않고도 성공으로 끝난다
+      - if: steps.post.outputs.conclusion != 'success'
+        run: |
+          echo '::error::글을 올리는 단계가 실행되지 않았습니다.'
+          exit 1
