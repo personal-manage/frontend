@@ -10,6 +10,8 @@ interface CustomColors {
   primaryActive: string;
   primarySoft: string;
   surfaceMuted: string;
+  errorSoft: string;
+  warningSoft: string;
   lineNav: string;
   lineStrong: string;
   gain: string;
@@ -43,6 +45,13 @@ const inputOutline = ({ palette }: Theme) => ({
   '& legend': { display: 'none' },
 });
 
+const choiceMark = ({ theme }: { theme: Theme }) => ({
+  padding: 0,
+  color: theme.palette.lineStrong,
+  '&:hover': { backgroundColor: 'transparent' },
+  '&.Mui-focusVisible': theme.applyFocusVisible('outset'),
+});
+
 export const theme = createTheme(
   {
     breakpoints,
@@ -63,6 +72,8 @@ export const theme = createTheme(
       primaryActive: '#053b38',
       primarySoft: '#e3f0ee',
       surfaceMuted: '#f5f7f6',
+      errorSoft: '#fff5ed',
+      warningSoft: '#fffae3',
       lineNav: '#b9c3c1',
       lineStrong: '#808b89',
       gain: '#c81e34',
@@ -217,11 +228,12 @@ export const theme = createTheme(
           root: ({ theme }) => ({
             ...inputFrame(theme, '.MuiOutlinedInput-notchedOutline'),
             '&.MuiInputBase-multiline': { height: 'auto', padding: '10px 12px', lineHeight: 1.6 },
+            '& textarea.MuiOutlinedInput-input': { padding: 0 },
+            '&.MuiInputBase-adornedEnd': { paddingRight: 10 },
           }),
           input: ({ theme: { palette } }) => ({
             padding: '0 10px',
             '&::placeholder': { color: palette.text.secondary, opacity: 1 },
-            '&.MuiInputBase-inputMultiline': { padding: 0 },
           }),
           notchedOutline: ({ theme }) => inputOutline(theme),
         },
@@ -261,6 +273,95 @@ export const theme = createTheme(
           }),
         },
       },
+      MuiInputAdornment: {
+        styleOverrides: {
+          root: ({ theme: { palette } }) => ({
+            color: palette.text.secondary,
+            '& .MuiTypography-root': { color: 'inherit' },
+          }),
+          // 입력란의 안쪽 여백이 있으므로 단위를 숫자 쪽으로 당긴다.
+          positionEnd: { marginLeft: -4 },
+        },
+      },
+      MuiFormLabel: {
+        styleOverrides: {
+          root: ({ theme: { palette, typography } }) => ({
+            ...typography.body2,
+            color: palette.text.primary,
+            '&.Mui-focused': { color: palette.text.primary },
+            '&.Mui-error': { color: palette.error.main },
+          }),
+        },
+      },
+      MuiFormGroup: { styleOverrides: { row: { columnGap: 18 } } },
+      MuiFormControlLabel: {
+        styleOverrides: {
+          root: { gap: 7, minHeight: 32, margin: 0, [narrow]: { minHeight: 40 } },
+        },
+      },
+      MuiRadio: { styleOverrides: { root: choiceMark } },
+      MuiCheckbox: { styleOverrides: { root: choiceMark } },
+      MuiTabs: { styleOverrides: { root: { minHeight: 34, marginBottom: -1 } } },
+      MuiTab: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            ...theme.typography.body2,
+            minWidth: 0,
+            minHeight: 34,
+            padding: '0 12px',
+            '&:hover': { color: theme.palette.text.primary },
+            '&.Mui-selected': { color: theme.palette.primary.main },
+            '&.Mui-focusVisible': theme.applyFocusVisible('inset'),
+          }),
+        },
+      },
+      MuiAlert: {
+        styleOverrides: {
+          root: ({ theme: { palette } }) => ({
+            padding: '9px 14px',
+            border: '1px solid',
+            '&.MuiAlert-colorError': {
+              color: palette.error.main,
+              backgroundColor: palette.errorSoft,
+            },
+            '&.MuiAlert-colorWarning': {
+              color: palette.warning.main,
+              backgroundColor: palette.warningSoft,
+            },
+            '& .MuiAlert-icon': {
+              marginRight: 10,
+              padding: '2px 0 0',
+              fontSize: 18,
+              opacity: 1,
+              color: 'inherit',
+            },
+          }),
+          message: ({ theme: { palette, typography } }) => ({
+            ...typography.body1,
+            padding: 0,
+            color: palette.text.primary,
+          }),
+        },
+      },
+      MuiAlertTitle: {
+        styleOverrides: {
+          root: ({ theme: { typography, palette }, ownerState }) => ({
+            ...typography.h3,
+            margin: 0,
+            color: ownerState.severity === 'warning' ? palette.warning.main : palette.error.main,
+          }),
+        },
+      },
+      MuiDialog: { styleOverrides: { paper: { width: 400 } } },
+      MuiDialogTitle: {
+        styleOverrides: {
+          root: ({ theme: { typography } }) => ({ ...typography.h2, padding: '20px 24px 8px' }),
+        },
+      },
+      MuiDialogContentText: {
+        styleOverrides: { root: ({ theme: { palette } }) => ({ color: palette.text.primary }) },
+      },
+      MuiDialogActions: { styleOverrides: { root: { padding: '0 24px 20px' } } },
       MuiTableCell: {
         styleOverrides: {
           root: ({ theme: { palette, typography } }) => ({
