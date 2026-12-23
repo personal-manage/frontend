@@ -314,6 +314,23 @@ test('조회 중에 입력한 글자를 응답이 지우지 않는다', async ({
   await expect(input(page, '종목코드')).toHaveValue('');
 });
 
+test('조회가 끝나기 전에 쪽을 옮기면 조회하지 않은 조건을 입력란에 남기지 않는다', async ({
+  page,
+}) => {
+  await mockList(page, async (search) => {
+    if (search.get('title') === 'b') await new Promise(() => {});
+    return { items: many(20), total_count: 40 };
+  });
+  await page.goto(`${LIST}?title=a`);
+  await expect(rows(page)).toHaveCount(20);
+  await input(page, '제목').fill('b');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('progressbar')).toBeVisible();
+  await page.getByRole('link', { name: '2 번째 페이지로 이동' }).click();
+  await expect(page).toHaveURL(`${LIST}?title=a&page=2`);
+  await expect(input(page, '제목')).toHaveValue('a');
+});
+
 const failures: Record<string, (route: Route) => Promise<void>> = {
   '서버 오류 500': (route) =>
     route.fulfill({ status: 500, json: { code: 'X', message: '서버 원문' } }),

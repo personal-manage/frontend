@@ -8,6 +8,7 @@ import Typography from '@mui/material/Typography';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { useRef, useState } from 'react';
 import { type Control, useController, useForm } from 'react-hook-form';
+import { useLocation } from 'react-router';
 import { z } from 'zod';
 import { toDate, toDateString } from '@/shared/lib/date';
 import { EMPTY_FILTER, type JournalFilter, journalFilterSchema } from '../schema';
@@ -29,16 +30,17 @@ interface JournalFilterFormProps {
 
 /**
  * 입력란이 따를 조건. 조회하면 응답을 기다리지 않고 조회한 조건으로 바꾸어,
- * 기다리는 동안 입력한 글자를 응답이 지우지 않는다. 주소의 조건이 바뀌면 다시 주소를 따른다.
+ * 기다리는 동안 입력한 글자를 응답이 지우지 않는다. 어디로든 이동이 끝나면 다시 주소를 따른다.
  */
 function useFormValues(filter: JournalFilter) {
-  const inUrl = JSON.stringify(filter);
-  const [searched, setSearched] = useState<{ filter: JournalFilter; inUrl: string }>();
-  if (searched && searched.inUrl !== inUrl) setSearched(undefined);
+  const { key } = useLocation();
+  const [searched, setSearched] = useState<{ filter: JournalFilter; key: string }>();
+  // 뒤로 가면 key가 예전 값으로 돌아오므로, 이동했을 때 지워 두지 않으면 되살아난다.
+  if (searched && searched.key !== key) setSearched(undefined);
 
   return {
-    values: searched?.inUrl === inUrl ? searched.filter : filter,
-    markSearched: (next: JournalFilter) => setSearched({ filter: next, inUrl }),
+    values: searched?.key === key ? searched.filter : filter,
+    markSearched: (next: JournalFilter) => setSearched({ filter: next, key }),
   };
 }
 
