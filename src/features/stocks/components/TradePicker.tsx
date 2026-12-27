@@ -11,7 +11,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 import { formatDateTime } from '@/shared/lib/date';
-import { type Decimal, formatPrice, formatQuantity } from '@/shared/lib/money';
+import { type Decimal, formatPrice, formatQuantity, toNumberInput } from '@/shared/lib/money';
 import {
   isSameCode,
   type JournalFormValues,
@@ -161,7 +161,7 @@ interface TradeRowProps extends TradeActions {
 
 function TradeRow({ trade, narrow, ...actions }: TradeRowProps) {
   const { buy_quantity: bought, sell_quantity: sold } = trade;
-  const isPartial = Number(sold) < Number(bought);
+  const isPartial = toNumberInput(sold) !== toNumberInput(bought);
   const action = <TradeAction trade={trade} {...actions} />;
   return (
     <TableRow hover>
