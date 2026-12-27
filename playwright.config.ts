@@ -15,7 +15,7 @@ export default defineConfig({
   use: { ...devices['Desktop Chrome'], baseURL, locale: 'ko-KR', screenshot: 'only-on-failure' },
   webServer: {
     command: `npm run build && npm run preview -- --port ${port} --strictPort`,
-    url: baseURL,
-    reuseExistingServer: false,
+    // url로 기다리면 빌드하는 사이에 같은 포트를 잡은 다른 앱을 시험할 수 있어, 직접 띄운 서버의 출력을 기다린다.
+    wait: { stdout: /Local:/ },
   },
 });
