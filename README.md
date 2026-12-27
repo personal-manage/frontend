@@ -20,6 +20,8 @@ npm run test:e2e  # 빌드한 앱을 띄워 Playwright로 확인
 
 `npm ci`가 pre-commit을 켠다. 커밋할 때 스테이징된 내용으로 린트와 빌드를 검사하며, 문서만 바꾼 커밋은 건너뛴다.
 
+`develop`과 `main` 대상 PR과 두 브랜치에 병합될 때 GitHub Actions가 린트, 타입 검사, 화면 확인을 돌리고, 결과를 `check` 하나로 모은다. 화면 확인이 실패하면 그 실행의 Artifacts에서 화면과 기록(`e2e-<번호>`)을 3일 동안 받을 수 있다. 압축을 풀고 `npx playwright show-trace <trace.zip 경로>`로 연다(Chrome 필요).
+
 ## 예시 데이터와 실제 서버
 
 `npm run dev`는 서버 없이 `src/mock`의 예시 데이터로 화면을 보인다. 본문 맨 위에 예시라는 안내가 나온다. 저장한 내용은 새로고침하면 사라진다. 차트는 예시의 종목코드(`EX0001`~`EX0005`)에서만 나온다. 빌드한 앱에는 예시 데이터가 들어가지 않는다.
