@@ -1,6 +1,6 @@
 import { expect, type Page, type Route, test } from '@playwright/test';
 import { candles, page as candlePage } from './candles';
-import { hold, LIST, returnToWindow } from './journalForm';
+import { giveTrades, hold, LIST, returnToWindow } from './journalForm';
 
 test.use({ timezoneId: 'Asia/Seoul' });
 
@@ -20,6 +20,7 @@ const stock = (n: number, over: Record<string, unknown> = {}) => ({
   holding_days: null,
   plan_followed: null,
   mistake_type_codes: [],
+  trade_id: null,
   chart_interval: null,
   chart_lines: [],
   chart_editable: true,
@@ -538,6 +539,7 @@ test('차트 파일은 상세에서만 받고 저작권 표시가 있다', async
   await page.route('**/api/stocks/journals?*', (route) =>
     route.fulfill({ json: { items: [], total_count: 0 } }),
   );
+  await page.route('**/api/stocks/trades?*', giveTrades());
   await page.goto(LIST);
   await expect(page.getByText('아직 작성한')).toBeVisible();
   await page.goto(`${LIST}/new`);

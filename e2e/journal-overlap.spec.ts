@@ -85,6 +85,7 @@ const journal = (over: Record<string, unknown> = {}) => ({
       holding_days: null,
       plan_followed: null,
       mistake_type_codes: [],
+      trade_id: null,
       chart_interval: null,
       chart_lines: [],
       chart_editable: true,

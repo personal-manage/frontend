@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, type Route, test } from '@playwright/test';
 import { candles } from './candles';
+import { giveTrades } from './journalForm';
 
 test.use({ timezoneId: 'Asia/Seoul' });
 
@@ -19,6 +20,7 @@ const full = (over: Record<string, unknown> = {}) => ({
   holding_days: 3,
   plan_followed: true,
   mistake_type_codes: [],
+  trade_id: null,
   chart_interval: null,
   chart_lines: [],
   chart_editable: true,
@@ -55,7 +57,7 @@ const ok = (json: unknown) => (route: Route) => route.fulfill({ json });
 const fail = (status: number) => (route: Route) =>
   route.fulfill({ status, json: { code: 'X', message: '서버 원문' } });
 
-/** 모든 요청에 가짜로 응답하고, 봉 조회를 뺀 주소를 순서대로 모은다. */
+/** 모든 요청에 가짜로 응답하고, 봉과 매매의 조회를 뺀 주소를 순서대로 모은다. */
 async function mock(
   page: Page,
   detail: (route: Route) => unknown,
@@ -65,6 +67,7 @@ async function mock(
   await page.route('**/api/**', async (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname === '/api/stocks/candles') return candles()(route);
+    if (pathname === '/api/stocks/trades') return giveTrades()(route);
     sent.push(pathname);
     await (pathname.startsWith('/api/common-codes/') ? codes(route) : detail(route));
   });

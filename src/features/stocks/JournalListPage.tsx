@@ -1,3 +1,4 @@
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import MuiLink from '@mui/material/Link';
@@ -11,12 +12,13 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { queryClient } from '@/shared/api/queryClient';
-import { formatDateTime } from '@/shared/lib/date';
 import { Page } from '@/shared/ui/Page';
 import { journalListQuery, PAGE_SIZE } from './api';
 import { JournalFilterForm } from './components/JournalFilterForm';
 import { ListFooter } from './components/ListFooter';
 import { Pnl } from './components/Pnl';
+import { TimeText } from './components/TimeText';
+import { useTrades } from './components/useTrades';
 import { WriteButton } from './components/WriteButton';
 import {
   EMPTY_FILTER,
@@ -66,6 +68,7 @@ export function JournalListPage() {
         )
       }
     >
+      <TradeNotice />
       <JournalFilterForm filter={filter} onSearch={search} />
       {data.items.length > 0 ? (
         <>
@@ -76,6 +79,42 @@ export function JournalListPage() {
         <EmptyList filter={filter} totalCount={data.total_count} />
       )}
     </Page>
+  );
+}
+
+/** 일지를 쓰지 않은 매매가 있다는 알림. 없거나 불러오는 중이면 비어 있다. */
+function TradeNotice() {
+  const { search } = useLocation();
+  const { ref, data, isFetching, failed, retry } = useTrades();
+  const count = data?.items.length ?? 0;
+  return (
+    // 늦게 온 알림도 읽히고, 다시 시도한 버튼이 사라져도 초점이 갈 곳이 있게 늘 둔다.
+    <Box ref={ref} role="status" tabIndex={-1} sx={{ '&:empty': { outline: 'none' } }}>
+      {count > 0 && (
+        <Alert severity="info" role="presentation" sx={{ mb: 2 }}>
+          일지를 쓰지 않은 매매가 {count}건 있습니다.{' '}
+          {/* 취소하면 보던 조건으로 돌아오게 한다. */}
+          <MuiLink component={Link} to="/stocks/journals/new" state={{ listSearch: search }}>
+            불러와서 쓰기
+          </MuiLink>
+        </Alert>
+      )}
+      {failed && (
+        <Alert severity="info" role="presentation" sx={{ mb: 2 }}>
+          {isFetching
+            ? '쓰지 않은 매매가 있는지 확인하는 중입니다.'
+            : '쓰지 않은 매매가 있는지 확인하지 못했습니다.'}{' '}
+          <MuiLink
+            component="button"
+            type="button"
+            onClick={() => void retry()}
+            sx={{ font: 'inherit', verticalAlign: 'baseline' }}
+          >
+            다시 시도
+          </MuiLink>
+        </Alert>
+      )}
+    </Box>
   );
 }
 
@@ -144,7 +183,7 @@ function JournalTable({ items }: { items: JournalSummary[] }) {
               align="right"
               sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
             >
-              <WrittenAt time={writtenAt(journal)} />
+              <TimeText time={writtenAt(journal)} />
             </TableCell>
           </TableRow>
         ))}
@@ -175,19 +214,6 @@ function TotalPnl({ journal }: { journal: JournalSummary }) {
         <Pnl value={pnl} currency={currency} />
       </Box>
     </>
-  );
-}
-
-/** 좁은 화면에서는 날짜와 시각 사이에서만 줄을 바꾼다. */
-function WrittenAt({ time }: { time: string }) {
-  const [date, clock] = formatDateTime(time).split(' ');
-  return (
-    <time dateTime={time}>
-      <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
-        {date}
-      </Box>{' '}
-      {clock}
-    </time>
   );
 }
 

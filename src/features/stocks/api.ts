@@ -23,6 +23,7 @@ import {
   journalSchema,
   mistakeTypesSchema,
   toJournalBody,
+  tradesSchema,
 } from './schema';
 
 export const PAGE_SIZE = 20;
@@ -34,6 +35,7 @@ const keys = {
   journalLists,
   journalList: (filter: JournalFilter, page: number) => [...journalLists, filter, page] as const,
   journal: (journalId: string) => [...journals, 'detail', journalId] as const,
+  trades: ['stocks', 'trades', { has_journal: false }] as const,
   mistakeTypes: ['stocks', 'mistake-types'] as const,
   candleChart: ['stocks', 'candle-chart'] as const,
   candles: (code: string, interval: ChartInterval, soldAt: string | null) =>
@@ -65,6 +67,17 @@ export const journalQuery = (journalId: string) =>
       return status === 404 ? null : journalSchema.parse(data);
     },
   });
+
+/** 일지를 쓰지 않은 매매. 하루에 한 번 바뀌므로 창을 볼 때마다 조회하지는 않는다. */
+export const tradesQuery = queryOptions({
+  queryKey: keys.trades,
+  staleTime: 60_000,
+  queryFn: async ({ signal }) => {
+    const params = { has_journal: false };
+    const { data } = await http.get<unknown>('/stocks/trades', { params, signal });
+    return tradesSchema.parse(data);
+  },
+});
 
 /** 차트 라이브러리와 그것을 쓰는 컴포넌트. 차트가 화면에 가까워질 때만 내려받는다. */
 export const candleChartQuery = queryOptions({
@@ -209,9 +222,19 @@ function useSaveJournal(send: (values: JournalFormValues) => Promise<{ data: unk
       queryClient.setQueryData(queryKey, journal);
       // 저장하기 전에 보낸 조회가 뒤늦게 예전 값으로 덮지 않게 한다.
       if (queryClient.isFetching({ queryKey }) > 0) refresh(queryClient, queryKey);
+      // 다시 받기 전에도 방금 쓴 매매를 알리지 않게 한다.
+      const written = new Set(journal.stocks.map((stock) => stock.trade_id));
+      queryClient.setQueryData(
+        tradesQuery.queryKey,
+        (trades) =>
+          trades && { ...trades, items: trades.items.filter((one) => !written.has(one.trade_id)) },
+      );
     },
-    // 실패로 보여도 저장됐을 수 있으므로 그때는 상세까지 새로 조회하게 한다.
-    onSettled: (_, error) => refresh(queryClient, error ? keys.journals : keys.journalLists),
+    onSettled: (_, error) => {
+      // 실패로 보여도 저장됐을 수 있으므로 그때는 상세까지 새로 조회하게 한다.
+      refresh(queryClient, error ? keys.journals : keys.journalLists);
+      refresh(queryClient, keys.trades);
+    },
   });
 }
 

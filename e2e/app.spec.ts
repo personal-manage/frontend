@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { giveTrades } from './journalForm';
 
-test.beforeEach(({ page }) =>
-  page.route('**/api/stocks/journals?*', (route) =>
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/stocks/journals?*', (route) =>
     route.fulfill({ json: { items: [], total_count: 0 } }),
-  ),
-);
+  );
+  await page.route('**/api/stocks/trades?*', giveTrades());
+});
 
 test('첫 주소는 매매일지로 가고 메뉴에 지금 화면이 표시된다', async ({ page, baseURL }) => {
   const outside: string[] = [];

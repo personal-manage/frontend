@@ -12,14 +12,20 @@ import {
 } from './examples';
 import { type JournalBody, journalBodySchema, versionSchema } from './journalBody';
 import { fail, refuse, reject } from './responses';
+import { findTrade } from './trades';
 
 // 화면을 새로고침하면 처음으로 돌아간다.
 let saved = exampleJournals();
 
 const NOT_FOUND = '일지를 찾을 수 없습니다.';
 const writtenAt = (journal: SavedJournal) => journal.updated_at ?? journal.created_at;
-const isSameCode = (a: SavedStock, b: SavedStock) =>
+type Coded = Pick<SavedStock, 'stock_code'>;
+const isSameCode = (a: Coded, b: Coded) =>
   a.stock_code.toLowerCase() === b.stock_code.toLowerCase();
+
+/** 일지에 연결된 매매의 번호 */
+export const writtenTrades = () =>
+  new Set(saved.flatMap(({ stocks }) => stocks.map((stock) => stock.trade_id)));
 
 const SCALE = 4;
 /** 금액의 합계. 숫자로 바꾸면 자릿수를 잃으므로 소수 4자리까지 정수로 바꿔 더한다. */
@@ -173,6 +179,11 @@ function refusedStocks({ stocks }: JournalBody, before?: SavedJournal) {
       ),
     );
     if (!allowed) fields[`stocks.${index}.mistake_type_codes`] = '고를 수 없는 실수유형입니다.';
+    const trade = findTrade(stock.trade_id);
+    const isKept = stock.trade_id === null || stock.trade_id === old?.trade_id;
+    if (!isKept && !(trade && isSameCode(trade, stock))) {
+      fields[`stocks.${index}.trade_id`] = '이 종목의 매매가 아닙니다.';
+    }
     if (old && before && !isChartEditable(old, before.journal_id) && chartValue(old) !== chartValue(stock)) {
       fields[`stocks.${index}.chart_editable`] = '매수한 지 1년이 지나 바꿀 수 없습니다.';
     }

@@ -1,7 +1,14 @@
 import { readCandles } from './candles';
 import { MISTAKE_TYPES } from './examples';
-import { createJournal, listJournals, readJournal, updateJournal } from './journals';
+import {
+  createJournal,
+  listJournals,
+  readJournal,
+  updateJournal,
+  writtenTrades,
+} from './journals';
 import { fail } from './responses';
+import { listTrades } from './trades';
 
 /** 개발 화면에서 서버 대신 응답한다. 형식과 규칙은 `docs/api/stocks.md`를 따른다. */
 export async function respond(request: Request): Promise<Response> {
@@ -12,6 +19,8 @@ export async function respond(request: Request): Promise<Response> {
       return listJournals(searchParams);
     case 'POST /api/stocks/journals':
       return createJournal(await request.json());
+    case 'GET /api/stocks/trades':
+      return listTrades(searchParams, writtenTrades());
     case 'GET /api/stocks/candles':
       return readCandles(searchParams);
     case 'GET /api/common-codes/MISTAKE_TYPE':

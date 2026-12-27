@@ -29,6 +29,7 @@ export const base = {
   holding_days: 2,
   plan_followed: null,
   mistake_type_codes: [],
+  trade_id: null,
   chart_interval: '1h',
   chart_lines: LINES,
   chart_editable: true,
