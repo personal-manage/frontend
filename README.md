@@ -14,6 +14,8 @@ npm run test:e2e  # 빌드한 앱을 띄워 Playwright로 확인
 
 `npm run test:e2e`를 처음 돌리기 전에 `npx playwright install --only-shell --no-remove chromium`으로 브라우저를 받는다.
 
+앱은 18173 포트에 뜬다. 다른 폴더에서 동시에 돌릴 때는 `E2E_PORT=18174 npm run test:e2e`처럼 포트를 바꾼다. 같은 폴더에서는 `dist/`를 함께 쓰므로 동시에 돌리지 않는다.
+
 설치는 `npm ci`로 한다. 라이브러리를 더하는 것이 아니면 `npm install`을 쓰지 않는다. npm 10은 `package-lock.json`의 `libc` 항목을 지운다. 라이브러리는 `npx npm@11 install <이름>`으로 더한다.
 
 `npm ci`가 pre-commit을 켠다. 커밋할 때 스테이징된 내용으로 린트와 빌드를 검사하며, 문서만 바꾼 커밋은 건너뛴다.
