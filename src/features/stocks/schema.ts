@@ -234,8 +234,13 @@ const stockFormSchema = z
   .object({
     /** 수정할 때 받은 값. 화면에 보이지 않고, 새로 넣은 종목은 null이다. */
     received: z.custom<JournalStock>().nullable(),
-    /** 연결한 매매. 종목코드를 바꾸면 보내지 않고, 되돌리면 다시 보내려고 매매의 코드도 둔다. */
-    trade: z.object({ trade_id: z.string(), stock_code: z.string() }).nullable(),
+    /**
+     * 연결한 매매. 종목코드를 바꾸면 보내지 않고, 되돌리면 다시 보내려고 매매의 코드도 둔다.
+     * `realized_pnl`은 이 화면에서 매매로 채운 실현손익이다. 채우지 않았거나 모르면 비어 있다.
+     */
+    trade: z
+      .object({ trade_id: z.string(), stock_code: z.string(), realized_pnl: z.string() })
+      .nullable(),
     stock_code: z
       .string()
       .trim()
@@ -324,7 +329,10 @@ const toTimeInput = (time: string | null) => toDateTimeString(toDateTime(time ??
 
 const toStockForm = (stock: JournalStock): StockFormValues => ({
   received: stock,
-  trade: stock.trade_id === null ? null : { trade_id: stock.trade_id, stock_code: stock.stock_code },
+  trade:
+    stock.trade_id === null
+      ? null
+      : { trade_id: stock.trade_id, stock_code: stock.stock_code, realized_pnl: '' },
   stock_code: stock.stock_code,
   content: toTextInput(stock.content),
   bought_at: toTimeInput(stock.bought_at),
@@ -398,8 +406,16 @@ export const TRADE_FIELDS = [
   'realized_pnl',
 ] as const satisfies (keyof StockFormValues)[];
 
-/** 매매를 입력란의 글자로 바꾼다. 실현손익을 모르면 입력란을 그대로 두게 undefined로 돌려준다. */
+/** 입력한 글자를 매매로 채운 글자와 견줄 수 있게 바꾼다. 쉼표와 소수 끝의 0이 없어진다. */
+const toComparable = (text: string) => toNumberInput(toPlainNumber(text));
+
+/** 매매의 실현손익을 모를 때 넣을 값. 앞서 불러온 매매의 값이면 비우고, 직접 넣은 값은 undefined로 둔다. */
+const unknownPnl = ({ trade, realized_pnl: typed }: StockFormValues) =>
+  trade?.realized_pnl && toComparable(typed) === trade.realized_pnl ? '' : undefined;
+
+/** 종목에 매매를 불러오면 입력란에 들어갈 글자. undefined인 입력란은 그대로 둔다. */
 export const toTradeForm = (
+  stock: StockFormValues,
   trade: Trade,
 ): Partial<Record<(typeof TRADE_FIELDS)[number], string>> => ({
   stock_code: trade.stock_code,
@@ -408,14 +424,14 @@ export const toTradeForm = (
   sold_at: toTimeInput(trade.sold_at),
   sell_price: toNumberInput(trade.sell_price),
   buy_quantity: toNumberInput(trade.buy_quantity),
-  realized_pnl: trade.realized_pnl === null ? undefined : toNumberInput(trade.realized_pnl),
+  realized_pnl: trade.realized_pnl === null ? unknownPnl(stock) : toNumberInput(trade.realized_pnl),
 });
 
 /** 매매를 불러오면 이미 넣은 거래 정보가 달라지는지. 쉼표나 소수 끝의 0만 다른 것은 같다. */
 export function overwritesTrade(stock: StockFormValues, trade: Trade) {
-  const next = toTradeForm(trade);
+  const next = toTradeForm(stock, trade);
   return TRADE_FIELDS.some((field) => {
-    const typed = toNumberInput(toPlainNumber(stock[field]));
+    const typed = toComparable(stock[field]);
     return field !== 'stock_code' && typed && next[field] !== undefined && typed !== next[field];
   });
 }

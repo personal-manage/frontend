@@ -228,6 +228,44 @@ test('종목코드만 넣었거나 값이 같으면 묻지 않고, 실현손익�
   expect(await saveAll(page, server)).toEqual([sent(1, { realized_pnl: '-500' })]);
 });
 
+for (const [name, typedPnl, realized_pnl, told] of [
+  ['앞서 불러온 매매의 실현손익은 비운다', null, null, '실현손익은 앞서 불러온 매매의 값이라 비웁니다.'],
+  ['불러온 뒤 직접 고친 실현손익은 둔다', '11,000', '11000', '실현손익은 불러올 값이 없어 그대로 둡니다.'],
+] as const) {
+  test(`다른 매매로 바꿀 때 ${name}`, async ({ page }) => {
+    const server = await mock(page, {
+      trades: giveTrades([trade(1, { realized_pnl: '12000.0000' }), trade(2)]),
+    });
+    await open(page);
+    await load(page, 1);
+    await expect(field(page, 1, '실현손익')).toHaveValue('12000');
+    if (typedPnl) await field(page, 1, '실현손익').fill(typedPnl);
+    // 다른 값이 같으면 실현손익이 바뀔 때만 묻는다.
+    if (typedPnl) await field(page, 1, '매수가').fill('9,000');
+    await enterCode(page, 1, 'EX2');
+    await load(page, 2);
+    await expect(dialog(page)).toContainText(told);
+    await press(page, '취소');
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(field(page, 1, '실현손익')).toHaveValue(typedPnl ?? '12000');
+    await load(page, 2);
+    await press(page, '바꾸기');
+    await expect(field(page, 1, '매수가')).toHaveValue('10000');
+    expect(await saveAll(page, server)).toEqual([sent(2, { realized_pnl })]);
+  });
+}
+
+test('불러올 실현손익이 있으면 넣은 값을 바꾼다고 묻고 바꾼다', async ({ page }) => {
+  const server = await mock(page, { trades: giveTrades([trade(1, { realized_pnl: '-700' })]) });
+  await open(page);
+  await field(page, 1, '종목코드').fill('EX1');
+  await field(page, 1, '실현손익').fill('500');
+  await load(page, 1);
+  await expect(dialog(page)).toContainText('입력한 거래 정보를 불러온 값으로 바꿉니다. 내 기록과');
+  await press(page, '바꾸기');
+  expect(await saveAll(page, server)).toEqual([sent(1, { realized_pnl: '-700' })]);
+});
+
 test('두 번 눌러도 한 번만 들어가고, 제거하면 다시 불러올 수 있다', async ({ page }) => {
   const server = await mock(page, {
     trades: giveTrades([trade(1), trade(2, { stock_code: 'EX1', buy_price: '9000' }), trade(3)]),
