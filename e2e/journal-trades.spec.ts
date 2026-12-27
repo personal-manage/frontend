@@ -36,6 +36,7 @@ import {
   summary,
   time,
   title,
+  typeTime,
 } from './journalForm';
 
 test.use({ timezoneId: 'Asia/Seoul' });
@@ -311,6 +312,34 @@ test('매매를 기다리거나 못 받아도 입력이 그대로이고, 다시 
 
   await expect(title(page)).toHaveValue('쓰던 제목');
   expect(await saveAll(page, server)).toMatchObject([{ stock_code: 'MINE', trade_id: null }]);
+});
+
+test('다시 시도하고 다른 입력란에 쓰는 동안 응답이 와도 초점과 입력이 그대로다', async ({ page }) => {
+  test.slow();
+  const server = await mock(page, { trades: reject(500) });
+  await open(page);
+  const retry = picker(page).getByRole('button', { name: '다시 시도' });
+  await expect(retry).toBeVisible({ timeout: 20_000 });
+  const gate = hold();
+  server.trades = async (route) => {
+    await gate.gate;
+    return giveTrades([trade(1)])(route);
+  };
+  await retry.click();
+  await field(page, 1, '매수 수량').fill('10');
+  await field(page, 1, '종목코드').fill('MINE');
+  await typeTime(page, 1, '매수일시', '202601');
+  const scrolled = await page.evaluate(() => scrollY);
+  expect(scrolled).toBeGreaterThan(0);
+  gate.release();
+  await expect(rows(page)).toHaveCount(1);
+  await page.keyboard.type('050910');
+  await expect(time(page, 1, '매수일시').getByRole('spinbutton').last()).toBeFocused();
+  // 위에 표가 생긴 만큼 밀릴 수는 있어도 맨 위로 올라가지 않는다.
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThanOrEqual(scrolled);
+  expect(await saveAll(page, server)).toMatchObject([
+    { stock_code: 'MINE', bought_at: '2026-01-05T09:10:00+09:00', trade_id: null },
+  ]);
 });
 
 test('못 받은 채로도 직접 입력해 저장한다', async ({ page }) => {
@@ -616,6 +645,28 @@ test('매매를 기다리거나 못 받아도 목록을 쓰고, 그 자리에서
   await retry.press('Enter');
   await expect(notice(page)).toContainText('일지를 쓰지 않은 매매가 1건 있습니다.');
   await expect(notice(page)).toBeFocused();
+});
+
+test('목록에서 다시 시도하고 조회 조건을 넣는 동안 응답이 와도 이어서 조회한다', async ({ page }) => {
+  test.slow();
+  const server = await mock(page, { list: many, trades: reject(500) });
+  await page.goto(LIST);
+  const retry = notice(page).getByRole('button', { name: '다시 시도' });
+  await expect(retry).toBeVisible({ timeout: 20_000 });
+  const gate = hold();
+  server.trades = async (route) => {
+    await gate.gate;
+    return giveTrades([trade(1)])(route);
+  };
+  await retry.click();
+  await title(page).click();
+  await page.keyboard.type('abc');
+  gate.release();
+  await expect(notice(page)).toContainText('1건');
+  await page.keyboard.type('de');
+  await expect(title(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(`${LIST}?title=abcde`);
 });
 
 for (const first of ['저장', '조회'] as const) {

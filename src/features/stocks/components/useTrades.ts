@@ -15,7 +15,10 @@ export function useTrades() {
     /** 아직 한 번도 받지 못했다. 다시 시도하는 동안에도 버튼이 남도록 그대로 참이다. */
     failed: !data && (isError || errorUpdateCount > 0),
     retry: async () => {
-      if ((await refetch()).data) ref.current?.focus();
+      if (!(await refetch()).data) return;
+      // 기다리는 동안 다른 입력란으로 갔으면 초점을 빼앗지 않는다.
+      const { activeElement: active, body } = document;
+      if (!active || active === body || ref.current?.contains(active)) ref.current?.focus();
     },
   };
 }
