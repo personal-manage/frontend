@@ -53,6 +53,7 @@ const stock = z.object({
   mistake_type_codes: z
     .array(z.string())
     .refine((codes) => new Set(codes).size === codes.length, '같은 실수유형이 두 번 있습니다.'),
+  trade_id: z.string('매매를 확인해 주세요.').nullable(),
   chart_interval: z.enum(['5m', '15m', '1h', '4h', '1d'], '모르는 봉입니다.').nullable(),
   chart_lines: z.array(chartLine).max(50, '선은 50개까지 저장할 수 있습니다.'),
 });

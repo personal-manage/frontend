@@ -51,11 +51,34 @@ const journalStockSchema = z.object({
   holding_days: z.int().nullable(),
   plan_followed: z.boolean().nullable(),
   mistake_type_codes: z.array(z.string()),
+  trade_id: z.string().nullable(),
   chart_interval: chartIntervalSchema.nullable(),
   chart_lines: z.array(chartLineSchema),
   chart_editable: z.boolean(),
 });
 export type JournalStock = z.infer<typeof journalStockSchema>;
+
+/** 한 종목을 사기 시작해 모두 팔 때까지. 매수와 매도가 모두 있고, 일부만 판 것도 있다. */
+const tradeSchema = z.object({
+  trade_id: z.string(),
+  stock_code: z.string(),
+  stock_name: z.string().nullable(),
+  bought_at: timeSchema,
+  sold_at: timeSchema,
+  buy_quantity: decimalSchema,
+  sell_quantity: decimalSchema,
+  buy_price: decimalSchema,
+  sell_price: decimalSchema,
+  realized_pnl: decimalSchema.nullable(),
+});
+export type Trade = z.infer<typeof tradeSchema>;
+
+export const tradesSchema = z.object({
+  items: z.array(tradeSchema),
+  source: z.string().nullable(),
+  as_of: timeSchema.nullable(),
+});
+export type Trades = z.infer<typeof tradesSchema>;
 
 /** 매수와 매도 시각. 작성하는 중이면 매수일시도 아직 없을 수 있다. */
 export interface TradeTimes {
@@ -112,8 +135,10 @@ export const listAddress = (state: unknown) => ({
 });
 
 /** 종목 이름(코드). 이름을 모르면 코드만 쓴다. */
-export const stockTitle = ({ stock_name: name, stock_code: code }: ChartStock) =>
-  name ? `${name} (${code})` : code;
+export const stockTitle = ({
+  stock_name: name,
+  stock_code: code,
+}: Pick<JournalStock, 'stock_name' | 'stock_code'>) => (name ? `${name} (${code})` : code);
 
 export const journalSchema = z.object({
   journal_id: z.string(),
@@ -209,6 +234,8 @@ const stockFormSchema = z
   .object({
     /** 수정할 때 받은 값. 화면에 보이지 않고, 새로 넣은 종목은 null이다. */
     received: z.custom<JournalStock>().nullable(),
+    /** 연결한 매매. 종목코드를 바꾸면 보내지 않고, 되돌리면 다시 보내려고 매매의 코드도 둔다. */
+    trade: z.object({ trade_id: z.string(), stock_code: z.string() }).nullable(),
     stock_code: z
       .string()
       .trim()
@@ -274,6 +301,7 @@ export type JournalFormValues = z.infer<typeof journalFormSchema>;
 
 export const EMPTY_STOCK: StockFormValues = {
   received: null,
+  trade: null,
   stock_code: '',
   content: '',
   bought_at: '',
@@ -296,6 +324,7 @@ const toTimeInput = (time: string | null) => toDateTimeString(toDateTime(time ??
 
 const toStockForm = (stock: JournalStock): StockFormValues => ({
   received: stock,
+  trade: stock.trade_id === null ? null : { trade_id: stock.trade_id, stock_code: stock.stock_code },
   stock_code: stock.stock_code,
   content: toTextInput(stock.content),
   bought_at: toTimeInput(stock.bought_at),
@@ -351,6 +380,46 @@ const toNumber = (text: string) => toPlainNumber(text) || null;
 export const isSameCode = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** 폼의 종목에 연결된 매매의 번호. 다른 종목코드로 바꿨으면 연결하지 않는다. */
+export const linkedTradeId = ({
+  trade,
+  stock_code: code,
+}: Pick<StockFormValues, 'trade' | 'stock_code'>) =>
+  trade && isSameCode(trade.stock_code, code) ? trade.trade_id : null;
+
+/** 매매를 불러오면 바뀌는 입력란 */
+export const TRADE_FIELDS = [
+  'stock_code',
+  'bought_at',
+  'buy_price',
+  'sold_at',
+  'sell_price',
+  'buy_quantity',
+  'realized_pnl',
+] as const satisfies (keyof StockFormValues)[];
+
+/** 매매를 입력란의 글자로 바꾼다. 실현손익을 모르면 입력란을 그대로 두게 undefined로 돌려준다. */
+export const toTradeForm = (
+  trade: Trade,
+): Partial<Record<(typeof TRADE_FIELDS)[number], string>> => ({
+  stock_code: trade.stock_code,
+  bought_at: toTimeInput(trade.bought_at),
+  buy_price: toNumberInput(trade.buy_price),
+  sold_at: toTimeInput(trade.sold_at),
+  sell_price: toNumberInput(trade.sell_price),
+  buy_quantity: toNumberInput(trade.buy_quantity),
+  realized_pnl: trade.realized_pnl === null ? undefined : toNumberInput(trade.realized_pnl),
+});
+
+/** 매매를 불러오면 이미 넣은 거래 정보가 달라지는지. 쉼표나 소수 끝의 0만 다른 것은 같다. */
+export function overwritesTrade(stock: StockFormValues, trade: Trade) {
+  const next = toTradeForm(trade);
+  return TRADE_FIELDS.some((field) => {
+    const typed = toNumberInput(toPlainNumber(stock[field]));
+    return field !== 'stock_code' && typed && next[field] !== undefined && typed !== next[field];
+  });
+}
+
 const toPointBody = ({ time, price }: z.infer<typeof pointFormSchema>) => ({
   time: isDateTime(time) ? toOffsetTime(time) : time,
   price: toPlainNumber(price),
@@ -405,6 +474,7 @@ function toStockBody(stock: StockFormValues) {
     realized_pnl: toNumber(stock.realized_pnl),
     plan_followed: stock.plan_followed,
     mistake_type_codes: stock.mistake_type_codes,
+    trade_id: linkedTradeId(stock),
     chart_interval: stock.chart_interval,
     chart_lines: stock.chart_lines.map(toLineBody),
     ...kept,

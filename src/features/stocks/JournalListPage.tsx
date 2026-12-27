@@ -11,12 +11,12 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { queryClient } from '@/shared/api/queryClient';
-import { formatDateTime } from '@/shared/lib/date';
 import { Page } from '@/shared/ui/Page';
 import { journalListQuery, PAGE_SIZE } from './api';
 import { JournalFilterForm } from './components/JournalFilterForm';
 import { ListFooter } from './components/ListFooter';
 import { Pnl } from './components/Pnl';
+import { TimeText } from './components/TimeText';
 import { WriteButton } from './components/WriteButton';
 import {
   EMPTY_FILTER,
@@ -144,7 +144,7 @@ function JournalTable({ items }: { items: JournalSummary[] }) {
               align="right"
               sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
             >
-              <WrittenAt time={writtenAt(journal)} />
+              <TimeText time={writtenAt(journal)} />
             </TableCell>
           </TableRow>
         ))}
@@ -175,19 +175,6 @@ function TotalPnl({ journal }: { journal: JournalSummary }) {
         <Pnl value={pnl} currency={currency} />
       </Box>
     </>
-  );
-}
-
-/** 좁은 화면에서는 날짜와 시각 사이에서만 줄을 바꾼다. */
-function WrittenAt({ time }: { time: string }) {
-  const [date, clock] = formatDateTime(time).split(' ');
-  return (
-    <time dateTime={time}>
-      <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
-        {date}
-      </Box>{' '}
-      {clock}
-    </time>
   );
 }
 

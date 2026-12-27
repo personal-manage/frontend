@@ -29,7 +29,7 @@ export const MISTAKE_TYPES = [
 ];
 
 /** 오늘에서 그만큼 앞선 날의 한국 시각. 주말이면 그 앞의 금요일이다. */
-function at(daysAgo: number, clock: string): string {
+export function at(daysAgo: number, clock: string): string {
   const seconds = Date.now() / 1000 - daysAgo * DAY;
   const friday = seconds - Math.max(0, weekdayOf(seconds) - 4) * DAY;
   return `${formatKoreanDate(friday)}T${clock}:00+09:00`;
@@ -37,7 +37,7 @@ function at(daysAgo: number, clock: string): string {
 
 const QUANTITY = 10;
 /** 차트의 그 시각 가격. 10원 단위로 맞춘다. */
-const near = (time: string) => Math.round(priceAt(toSeconds(time)) / 10) * 10;
+export const near = (time: string) => Math.round(priceAt(toSeconds(time)) / 10) * 10;
 
 /** 매수가, 매도가, 실현손익은 차트의 가격에 맞춘다. 그래서 날마다 조금씩 다르다. */
 function stock(code: string, daysAgo: number, over: Partial<SavedStock> = {}): SavedStock {
@@ -53,6 +53,7 @@ function stock(code: string, daysAgo: number, over: Partial<SavedStock> = {}): S
     realized_pnl: sell === null ? null : `${(sell - buy) * QUANTITY}`,
     plan_followed: sell === null ? null : true,
     mistake_type_codes: [],
+    trade_id: null,
     chart_interval: null,
     chart_lines: [],
     ...times,

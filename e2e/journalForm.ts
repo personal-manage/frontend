@@ -44,6 +44,12 @@ export const summary = (id: number) => ({
   updated_at: null,
 });
 
+/** 일지를 쓰지 않은 매매의 응답. 정하지 않으면 0건이다. */
+export const giveTrades =
+  (items: Record<string, unknown>[] = [], over: Record<string, unknown> = {}): Respond =>
+  (route) =>
+    route.fulfill({ json: { items, source: null, as_of: null, ...over } });
+
 /** 열어 줄 때까지 응답을 붙잡는다. */
 export function hold() {
   let release = () => {};
@@ -65,6 +71,7 @@ interface Server {
   /** 상세의 응답. 정하지 않으면 마지막에 저장한 일지다. */
   detail?: Respond;
   candles: Respond;
+  trades: Respond;
   /** 보낸 저장 요청의 본문 */
   bodies: Body[];
 }
@@ -75,6 +82,7 @@ export async function mock(page: Page, over: Partial<Server> = {}): Promise<Serv
     list: (route) => route.fulfill({ json: { items: [summary(1)], total_count: 1 } }),
     types: (route) => route.fulfill({ json: TYPES }),
     candles: candles(),
+    trades: giveTrades(),
     bodies: [],
     ...over,
   };
@@ -83,6 +91,7 @@ export async function mock(page: Page, over: Partial<Server> = {}): Promise<Serv
     const { pathname } = new URL(route.request().url());
     if (pathname.startsWith('/api/common-codes/')) return server.types(route);
     if (pathname === '/api/stocks/candles') return server.candles(route);
+    if (pathname === '/api/stocks/trades') return server.trades(route);
     if (['POST', 'PUT'].includes(route.request().method())) {
       const body = route.request().postDataJSON() as Body;
       server.bodies.push(body);

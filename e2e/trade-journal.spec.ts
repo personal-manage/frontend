@@ -1,4 +1,5 @@
 import { expect, type Page, type Route, test } from '@playwright/test';
+import { giveTrades } from './journalForm';
 
 test.use({ timezoneId: 'Asia/Seoul' });
 
@@ -20,6 +21,7 @@ const many = (count: number, from = 1) => Array.from({ length: count }, (_, i) =
 /** 목록 요청에 가짜로 응답하고, 보낸 검색값을 순서대로 모은다. */
 async function mockList(page: Page, respond: (search: URLSearchParams, route: Route) => unknown) {
   const sent: string[] = [];
+  await page.route('**/api/stocks/trades?*', giveTrades());
   await page.route('**/api/stocks/journals?*', async (route) => {
     const { searchParams } = new URL(route.request().url());
     sent.push(searchParams.toString());

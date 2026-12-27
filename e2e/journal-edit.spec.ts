@@ -39,6 +39,7 @@ const exact = {
   realized_pnl: '-0.0001',
   plan_followed: true,
   mistake_type_codes: ['OLD', 'A'],
+  trade_id: null,
   chart_interval: '15m',
   chart_lines: [
     { type: 'horizontal', price: '1000.0' },
@@ -62,6 +63,7 @@ const bare = {
   realized_pnl: null,
   plan_followed: null,
   mistake_type_codes: [],
+  trade_id: null,
   chart_interval: null,
   chart_lines: [],
 };

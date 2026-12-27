@@ -32,6 +32,8 @@ export function useStockList(form: UseFormReturn<JournalFormValues>) {
   return {
     fields,
     add: () => append(EMPTY_STOCK, { focusName: `stocks.${fields.length}.stock_code` }),
+    /** 빈 종목을 더하고 초점은 그대로 둔다. */
+    addQuietly: () => append(EMPTY_STOCK, { shouldFocus: false }),
     /** 입력한 것이 있으면 묻고, 없으면 바로 제거한다. */
     askRemove: (index: number) => {
       if (isEmpty(getValues(`stocks.${index}`))) removeAt(index);
@@ -49,7 +51,8 @@ export function useStockList(form: UseFormReturn<JournalFormValues>) {
   };
 }
 
-const isEmpty = (stock: StockFormValues) =>
+/** 아무것도 넣지 않은 종목인지 */
+export const isEmpty = (stock: StockFormValues) =>
   !stock.received &&
   stock.chart_interval === null &&
   stock.chart_lines.length === 0 &&
