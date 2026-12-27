@@ -2,10 +2,36 @@ name: check
 on:
   pull_request:
     branches: [develop, main]
+  push:
+    branches: [develop, main]
 permissions:
   contents: read
+# 같은 PR의 이전 실행만 취소한다. push는 실행마다 그룹이 달라 취소되지 않는다
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
-  check:
+  static:
+    name: ${{ matrix.script }}
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [lint, typecheck]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run ${{ matrix.script }}
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -15,6 +41,21 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run lint
       - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --forbid-only --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }} --trace=retain-on-failure
+      - if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ matrix.shard }}
+          path: test-results/
+          retention-days: 3
+  # 필수 검사. 건너뛴 필수 검사는 통과로 처리되므로 취소돼도 always()로 돌려 직접 실패시킨다
+  check:
+    if: ${{ always() }}
+    needs: [static, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'all(.[]; .result == "success")' <<< "$NEEDS"
